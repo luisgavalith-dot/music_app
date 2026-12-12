@@ -272,6 +272,30 @@ abstract class AppLocalizations {
   /// **'No lyrics found.'**
   String get playerNoLyrics;
 
+  /// No description provided for @playerTranscribeNeedsDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the song first to transcribe.'**
+  String get playerTranscribeNeedsDownload;
+
+  /// No description provided for @playerTranscribeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription failed: {message}'**
+  String playerTranscribeError(String message);
+
+  /// No description provided for @playerTranscriptionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription'**
+  String get playerTranscriptionTitle;
+
+  /// No description provided for @playerNoTranscription.
+  ///
+  /// In en, this message translates to:
+  /// **'No transcription yet. Tap the translate icon to generate synced lyrics from the audio.'**
+  String get playerNoTranscription;
+
   /// No description provided for @updateAvailable.
   ///
   /// In en, this message translates to:

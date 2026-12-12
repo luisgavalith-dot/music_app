@@ -120,32 +120,6 @@ class YoutubeExplodeGateway implements YoutubeGateway {
   }
 }
 
-String _cleanTitle(String raw) {
-  var title = raw
-      .replaceAll(RegExp(r'\((?:official|video|audio|lyrics|letra|hd|4k|mv|music video|visualizer|lyric video|clip oficial|videoclip)[^)]*\)', caseSensitive: false), '')
-      .replaceAll(RegExp(r'\[(?:official|video|audio|lyrics|letra|hd|4k|mv)[^\]]*\]', caseSensitive: false), '')
-      .replaceAll(RegExp(r'\s*[\|｜]\s*.*$'), '') 
-      .replaceAll(RegExp(r'\s*//.*$'), '')         
-      .replaceAll(RegExp(r'\bft\.?\b|\bfeat\.?\b', caseSensitive: false), 'ft.')
-      .replaceAll(RegExp(r'\s{2,}'), ' ')
-      .trim();
-  title = title.replaceAll(RegExp(r'[\s\-_]+$'), '').trim();
-  return title.isEmpty ? raw : title;
-}
-
-String _extractArtistFromTitle(String cleanedTitle, String channelAuthor) {
-  if (!cleanedTitle.contains(' - ')) return channelAuthor;
-  final parts = cleanedTitle.split(' - ');
-  final first = parts.first.trim();
-  final last  = parts.last.trim();
-  final channel = channelAuthor.toLowerCase()
-      .replaceAll(RegExp(r'\s*(vevo|official|music|records|tv)$', caseSensitive: false), '')
-      .trim();
-  if (channel.contains(first.toLowerCase()) || first.toLowerCase().contains(channel)) return first;
-  if (channel.contains(last.toLowerCase()) || last.toLowerCase().contains(channel)) return last;
-  return first;
-}
-
 int _titleScore(String title) {
   int score = 0;
   if (title.contains(' - ')) score += 10;           
@@ -172,24 +146,17 @@ List<Song> _deduplicateSongs(List<Song> songs) {
 }
 
 Song _videoToSong(Video video, {String album = '', SongType type = SongType.song}) {
-  final cleanedTitle = _cleanTitle(video.title);
-  final artist = _extractArtistFromTitle(cleanedTitle, video.author);
-  String songTitle = cleanedTitle;
-  if (cleanedTitle.contains(' - ')) {
-    final parts = cleanedTitle.split(' - ');
-    final artistLower = artist.toLowerCase();
-    if (parts.first.trim().toLowerCase() == artistLower) {
-      songTitle = parts.skip(1).join(' - ').trim(); 
-    } else if (parts.last.trim().toLowerCase() == artistLower) {
-      songTitle = parts.take(parts.length - 1).join(' - ').trim(); 
-    }
-  }
+  // New songs from YouTube fallback: title/artist left empty (no AI cleanup),
+  // raw title preserved in originalName. Server/Firestore songs keep their
+  // stored title/artist via _mapSongs.
+  final rawTitle = video.title;
   return Song(
     id: video.id.value,
-    title: songTitle,
-    artist: artist,
+    title: '',
+    artist: '',
     album: album,
     imageUrl: video.thumbnails.highResUrl,
+    originalName: rawTitle,
     audioUrl: '',
     duration: video.duration ?? Duration.zero,
     type: type,
@@ -287,7 +254,9 @@ class YouTubeService {
   Future<bool> testYouTubeConnectivity() =>
       safeCall(() async => (await _httpClient.get(Uri.parse('https://www.youtube.com'))).statusCode == 200, false);
 
-  Future<SongMetadata?> getMetadata(String title) => _gemini.getSongMetadata(title);
+  // DISABLED: song name improve via Gemini prompt — original kept as a copy:
+  //   Future<SongMetadata?> getMetadata(String title) => _gemini.getSongMetadata(title);
+  Future<SongMetadata?> getMetadata(String title) async => null;
 
   Future<List<Song>> searchByQuery(String query, {int maxResults = 20}) =>
       safeCall(() async {
@@ -298,8 +267,10 @@ class YouTubeService {
   Future<List<Song>> getSuggestedSongs(String videoId, {int maxResults = 5, String? knownTitle}) =>
       safeCall(() async {
         final title = knownTitle ?? (await _gateway.getVideo(videoId)).title;
-        final metadata = await _gemini.getSongMetadata(title);
-        final query = metadata?.randomQuery() ?? _extractSearchQuery(title, '');
+        // DISABLED: song name improve via Gemini prompt — original kept as a copy:
+        //   final metadata = await _gemini.getSongMetadata(title);
+        //   final query = metadata?.randomQuery() ?? _extractSearchQuery(title, '');
+        final query = _extractSearchQuery(title, '');
         final videos = await _gateway.search(query, limit: maxResults + 3);
         return videos
             .where((v) => v.id.value != videoId)

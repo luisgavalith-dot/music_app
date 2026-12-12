@@ -32,6 +32,10 @@
   "playerQueue": "Up Next",
   "playerLyrics": "Lyrics",
   "playerNoLyrics": "No lyrics found.",
+  "playerTranscribeNeedsDownload": "Download the song first to transcribe.",
+  "playerTranscribeError": "Transcription failed: {message}",
+  "playerTranscriptionTitle": "Transcription",
+  "playerNoTranscription": "No transcription yet. Tap the translate icon to generate synced lyrics from the audio.",
   "updateAvailable": "A new version is available!",
   "updateButton": "UPDATE",
   "updateDismiss": "DISMISS",
@@ -40,6 +44,9 @@
     "placeholders": {
       "percent": { "type": "int" }
     }
+  },
+  "@playerTranscribeError": {
+    "placeholders": { "message": { "type": "String" } }
   },
   "exitConfirm": "Press back again to exit",
   "connectivityTest": "Test YouTube Connectivity",

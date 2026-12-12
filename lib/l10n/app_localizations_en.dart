@@ -100,6 +100,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerNoLyrics => 'No lyrics found.';
 
   @override
+  String get playerTranscribeNeedsDownload =>
+      'Download the song first to transcribe.';
+
+  @override
+  String playerTranscribeError(String message) {
+    return 'Transcription failed: $message';
+  }
+
+  @override
+  String get playerTranscriptionTitle => 'Transcription';
+
+  @override
+  String get playerNoTranscription =>
+      'No transcription yet. Tap the translate icon to generate synced lyrics from the audio.';
+
+  @override
   String get updateAvailable => 'A new version is available!';
 
   @override

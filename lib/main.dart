@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'services/youtube_web_player.dart';
+import 'services/whisper_service.dart';
 import 'firebase_options.dart';
 import 'providers/music_player_provider.dart';
 import 'providers/auth_provider.dart';
@@ -27,6 +28,11 @@ import 'package:audio_session/audio_session.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  
+  await WhisperService.instance.ensureModel(
+    modelUrl: 'https://your-cdn.example.com/ggml-base.q5_0.bin',
+    expectedSha256: 'replace-with-actual-sha256',
+  );
   
   if (defaultTargetPlatform == TargetPlatform.android) {
     // Initialize YouTube WebView player for background audio playback

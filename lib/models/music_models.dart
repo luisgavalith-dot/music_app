@@ -7,6 +7,7 @@ class Song {
   final String artist;
   final String album;
   final String imageUrl;
+  final String originalName; // raw/uncleaned name (e.g. YouTube video title before cleaning)
   String audioUrl;
   final Duration duration;
   final List<String> genres; // genre tags from server
@@ -21,6 +22,7 @@ class Song {
     required this.artist,
     required this.album,
     required this.imageUrl,
+    required this.originalName,
     required this.audioUrl,
     required this.duration,
     this.genres = const [],
@@ -42,6 +44,7 @@ class Song {
       artist: json['artist'],
       album: json['album'] ?? '',
       imageUrl: json['imageUrl'] ?? '',
+      originalName: json['originalName'] ?? json['title'] ?? '',
       audioUrl: json['audioUrl'] ?? '',
       duration: Duration(seconds: json['duration'] ?? 0),
       genres: List<String>.from(json['genres'] ?? []),
@@ -58,7 +61,7 @@ class Song {
 
   Map<String, dynamic> toJson() => {
     'id': id, 'serverId': serverId, 'title': title, 'artist': artist, 'album': album,
-    'imageUrl': imageUrl, 'audioUrl': audioUrl,
+    'imageUrl': imageUrl, 'originalName': originalName, 'audioUrl': audioUrl,
     'duration': duration.inSeconds, 'genres': genres,
     'type': type.name,
     if (streamUrl != null) 'streamUrl': streamUrl,
@@ -72,6 +75,7 @@ class Song {
     String? artist,
     String? album,
     String? imageUrl,
+    String? originalName,
     String? audioUrl,
     Duration? duration,
     List<String>? genres,
@@ -86,6 +90,7 @@ class Song {
       artist: artist ?? this.artist,
       album: album ?? this.album,
       imageUrl: imageUrl ?? this.imageUrl,
+      originalName: originalName ?? this.originalName,
       audioUrl: audioUrl ?? this.audioUrl,
       duration: duration ?? this.duration,
       genres: genres ?? this.genres,

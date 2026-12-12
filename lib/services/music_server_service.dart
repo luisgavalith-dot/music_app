@@ -245,6 +245,7 @@ class MusicServerService {
     artist: (s['artistName'] ?? s['author'] ?? 'Unknown Artist') as String,
     album: (s['album'] ?? '') as String,
     imageUrl: (s['thumbnailUrl'] ?? '') as String,
+    originalName: (s['originalName'] ?? s['title'] ?? 'Unknown Title') as String,
     audioUrl: '',
     duration: Duration(seconds: (s['duration'] as num?)?.toInt() ?? 0),
     genres: List<String>.from(s['genres'] ?? s['tags'] ?? []),

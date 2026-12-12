@@ -4,11 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'dart:io';
 import '../l10n/app_localizations.dart';
 import '../providers/music_player_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/download_service.dart';
+import '../services/whisper_service.dart';
+import '../models/music_models.dart';
+import '../models/transcription_segment.dart';
 import '../widgets/waveform_progress_bar.dart';
 import '../widgets/floating_particles.dart';
 
@@ -36,6 +40,11 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
   bool _lyricsLoading = false;
   bool _showLyrics = false;
   String? _lastLyricsKey;
+
+  final WhisperService _whisper = WhisperService.instance;
+  List<TranscriptionSegment> _transcriptionSegments = [];
+  bool _isTranscribing = false;
+  bool _showTranscription = false;
 
   @override
   void initState() {
@@ -87,6 +96,45 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
     } catch (_) {
     } finally {
       if (mounted) setState(() => _lyricsLoading = false);
+    }
+  }
+
+  Future<void> _transcribeSong(Song song) async {
+    final downloadedPath = await _downloadService.getDownloadedPath(song);
+    final audioFile = downloadedPath != null ? File(downloadedPath) : null;
+    if (audioFile == null || !await audioFile.exists()) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context)!.playerTranscribeNeedsDownload),
+          behavior: SnackBarBehavior.floating,
+        ));
+      }
+      return;
+    }
+    setState(() { _isTranscribing = true; _transcriptionSegments = []; });
+    try {
+      await for (final event in _whisper.transcribe(song: song, audioFile: audioFile)) {
+        if (!mounted) break;
+        switch (event.type) {
+          case WhisperEventType.segment:
+            if (event.segment != null) setState(() => _transcriptionSegments.add(event.segment!));
+          case WhisperEventType.complete:
+            setState(() => _isTranscribing = false);
+            if (_transcriptionSegments.isNotEmpty) await _whisper.saveCachedSegments(song, _transcriptionSegments);
+            break;
+          case WhisperEventType.error:
+            setState(() => _isTranscribing = false);
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text('${AppLocalizations.of(context)!.playerTranscribeError}: ${event.message}'),
+              behavior: SnackBarBehavior.floating,
+            ));
+            break;
+          default:
+            break;
+        }
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isTranscribing = false);
     }
   }
 
@@ -204,9 +252,11 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
                           opacity: animation,
                           child: child,
                         ),
-                        child: _showLyrics 
-                          ? _buildLyricsView(song) 
-                          : _buildPlayerView(context, player, song, isLoading, accentColor),
+                        child: _showTranscription
+                          ? _buildTranscriptionView(song)
+                          : _showLyrics 
+                            ? _buildLyricsView(song) 
+                            : _buildPlayerView(context, player, song, isLoading, accentColor),
                       ),
                     ),
                     _buildBottomControls(context, player, song),
@@ -494,7 +544,17 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
             onPressed: () {
               HapticFeedback.lightImpact();
               setState(() => _showLyrics = !_showLyrics);
+              _showTranscription = false;
               if (_showLyrics) _fetchLyrics(song.title, song.artist);
+            },
+          ),
+          IconButton(
+            icon: Icon(_showTranscription ? Icons.translate_rounded : Icons.translate_outlined, color: _showTranscription ? Theme.of(context).colorScheme.primary : Colors.white54, size: 24),
+            onPressed: _isTranscribing ? null : () {
+              HapticFeedback.lightImpact();
+              _showLyrics = false;
+              setState(() => _showTranscription = !_showTranscription);
+              if (_showTranscription && _transcriptionSegments.isEmpty) _transcribeSong(song);
             },
           ),
           const Spacer(),
@@ -598,9 +658,9 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
                             child: Text(
                               _lyrics!,
                               style: const TextStyle(
-                                fontSize: 28, 
-                                height: 1.6, 
-                                fontWeight: FontWeight.w900, 
+                                fontSize: 28,
+                                height: 1.6,
+                                fontWeight: FontWeight.w900,
                                 color: Colors.white,
                                 letterSpacing: -0.5,
                               ),
@@ -621,6 +681,64 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
       ),
     );
   }
+
+  Widget _buildTranscriptionView(Song song) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Text(AppLocalizations.of(context)!.playerTranscriptionTitle, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Colors.white)),
+              const Spacer(),
+              if (_isTranscribing)
+                SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: _transcriptionSegments.isEmpty && !_isTranscribing
+                ? Center(child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.translate_outlined, size: 64, color: Colors.white.withValues(alpha: 0.1)),
+                      const SizedBox(height: 16),
+                      Text(AppLocalizations.of(context)!.playerNoTranscription, style: const TextStyle(color: Colors.white24, fontSize: 18, fontWeight: FontWeight.bold)),
+                    ],
+                  ))
+                : ListView.builder(
+                    itemCount: _transcriptionSegments.length,
+                    itemBuilder: (context, i) {
+                      final seg = _transcriptionSegments[i];
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: 44,
+                              child: Text(seg.startLabel, style: const TextStyle(color: Colors.white38, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                seg.text,
+                                style: const TextStyle(color: Colors.white, fontSize: 17, height: 1.5),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
 
   void _showQueueSheet(BuildContext context, MusicPlayerProvider player) {
     showModalBottomSheet(

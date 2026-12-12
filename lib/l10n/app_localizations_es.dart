@@ -100,6 +100,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get playerNoLyrics => 'No se encontró la letra.';
 
   @override
+  String get playerTranscribeNeedsDownload =>
+      'Descarga la canción primero para transcribir.';
+
+  @override
+  String playerTranscribeError(String message) {
+    return 'Error de transcripción: $message';
+  }
+
+  @override
+  String get playerTranscriptionTitle => 'Transcripción';
+
+  @override
+  String get playerNoTranscription =>
+      'Sin transcripción aún. Toca el icono de traducir para generar letra sincronizada desde el audio.';
+
+  @override
   String get updateAvailable => '¡Hay una nueva versión disponible!';
 
   @override

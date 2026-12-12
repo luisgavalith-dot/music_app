@@ -32,6 +32,10 @@
   "playerQueue": "A continuación",
   "playerLyrics": "Letra",
   "playerNoLyrics": "No se encontró la letra.",
+  "playerTranscribeNeedsDownload": "Descarga la canción primero para transcribir.",
+  "playerTranscribeError": "Error de transcripción: {message}",
+  "playerTranscriptionTitle": "Transcripción",
+  "playerNoTranscription": "Sin transcripción aún. Toca el icono de traducir para generar letra sincronizada desde el audio.",
   "updateAvailable": "¡Hay una nueva versión disponible!",
   "updateButton": "ACTUALIZAR",
   "updateDismiss": "IGNORAR",
@@ -40,6 +44,9 @@
     "placeholders": {
       "percent": { "type": "int" }
     }
+  },
+  "@playerTranscribeError": {
+    "placeholders": { "message": { "type": "String" } }
   },
   "exitConfirm": "Presiona atrás de nuevo para salir",
   "connectivityTest": "Probar conectividad con YouTube",
