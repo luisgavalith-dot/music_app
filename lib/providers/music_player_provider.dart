@@ -1132,107 +1132,112 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     rlog('[GenreRadio] playlist finished — ${completedQueue.length} songs, '
         'first: "${completedQueue.first.title}", last: "${completedQueue.last.title}"');
 
-    // The LAST song of the playlist is the pivot: its YouTube "Up Next"
-    // suggestions drive the follow-up queue.
     final seed = completedQueue.last;
     rlog('[GenreRadio] seed (last song): "${seed.title}" (${seed.artist}) '
         'videoId=${seed.id} genres=${seed.genres}');
 
     final playedIds = completedQueue.map((s) => s.id).toSet();
-    // Avoid suggestion clusters around the same artist: exclude every
-    // artist already prominent in the finished playlist.
     final playedArtists = completedQueue
         .map((s) => s.artist.toLowerCase().trim())
         .where((a) => a.isNotEmpty)
         .toSet();
+    final queueGenres = <String>{};
+    for (final s in completedQueue) {
+      queueGenres.addAll(s.genres.map((g) => g.toLowerCase().trim()).where((g) => g.isNotEmpty));
+    }
 
-    // Offline-first: prefer downloaded similar songs over network calls.
-    final offlineMatches = await _pickOfflineNextSongs(completedQueue, limit: 10);
-    if (offlineMatches.isNotEmpty) {
-      offlineMatches.shuffle();
-      _genreRadioLabel = 'Offline similar';
-      // Append after the completed playlist so prev button still works.
-      _normalQueue = [...completedQueue, ...offlineMatches];
-      _normalIndex = completedQueue.length;
-      _historyService.saveQueue(_normalQueue, _normalIndex);
-      _updateAudioHandlerQueue();
-      notifyListeners();
+    // Combine offline (downloaded) and online (server/YouTube) suggestions.
+    final offlineMatches = <Song>[];
+    List<Song> onlineMatches = [];
 
-      rlog('[GenreRadio] offline matches: ${offlineMatches.length} downloaded songs, '
-          'queue total: ${_normalQueue.length}, starting "${offlineMatches.first.title}" '
-          'by ${offlineMatches.first.artist}');
+    await Future.wait([
+      // Offline branch: downloaded songs matching the queue's taste.
+      _pickOfflineNextSongs(completedQueue, limit: 12).then((m) => offlineMatches.addAll(m)),
 
-      await playSong(offlineMatches.first, queue: _normalQueue, fromQueue: true);
+      // Online branch: server related songs / genre playlist.
+      _fetchOnlineNextSongs(seed, playedIds, playedArtists, limit: 12).then((m) {
+        onlineMatches = m;
+      }),
+    ]);
+
+    // Merge: offline first (prioritize local), then online, deduped by id.
+    final combined = <Song>[];
+    final seen = <String>{};
+    void addIfNew(Song s) {
+      if (playedIds.contains(s.id) || seen.contains(s.id)) return;
+      seen.add(s.id);
+      combined.add(s);
+    }
+    for (final s in offlineMatches) addIfNew(s);
+    for (final s in onlineMatches) addIfNew(s);
+
+    if (combined.isEmpty) {
+      rlog('[GenreRadio] no offline or online matches, falling back to _fetchAndPlaySuggestion');
+      _fetchAndPlaySuggestion();
       return;
     }
 
-    final seedGenre = seed.genres.isNotEmpty ? seed.genres.first.trim() : '';
-    final label = seedGenre.isNotEmpty ? seedGenre : seed.artist;
-    rlog('[GenreRadio] genre="$seedGenre", '
-        '${playedIds.length} played ids, ${playedArtists.length} played artists to filter');
+    combined.shuffle();
+    final label = 'mix (${offlineMatches.length} offline + ${onlineMatches.length} online)';
+    _genreRadioLabel = label;
 
-    try {
-      // 1. YouTube "Up Next" suggestions for the last song (InnerTube next
-      //    endpoint, full enrichment server-side: Gemini + Last.fm + Firestore).
-      List<Song> suggested = [];
-      try {
-        suggested = await _serverService.getRelatedSongs(seed.id, limit: 25);
-        rlog('[GenreRadio] related (Up Next) returned ${suggested.length} songs');
-      } catch (e) {
-        rlog('[GenreRadio] related call failed: $e');
-      }
+    // Append after the completed playlist so prev button still works.
+    _normalQueue = [...completedQueue, ...combined];
+    _normalIndex = completedQueue.length;
+    _historyService.saveQueue(_normalQueue, _normalIndex);
+    _updateAudioHandlerQueue();
+    notifyListeners();
 
-      // 2. Fallback: genre playlist from the server.
-      if (suggested.isEmpty) {
-        final serverId = seed.serverId.isNotEmpty ? seed.serverId : seed.id;
-        rlog('[GenreRadio] no related results — falling back to genreFirst playlist for $serverId');
-        suggested = await _serverService.generatePlaylist(serverId, limit: 25, genreFirst: true);
-        rlog('[GenreRadio] fallback returned ${suggested.length} songs');
-      }
+    rlog('[GenreRadio] $label — ${combined.length} songs queued, '
+        'queue total: ${_normalQueue.length}, starting "${combined.first.title}" '
+        'by ${combined.first.artist}');
 
-      final fresh = suggested.where((s) =>
-          !playedIds.contains(s.id) &&
-          !playedArtists.contains(s.artist.toLowerCase().trim())
-      ).toList();
-      rlog('[GenreRadio] after played/artist filter: ${fresh.length} songs '
-          '(${suggested.length - fresh.length} filtered out)');
-
-      // Last resort: allow same-artist related songs rather than nothing.
-      var radioSongs = fresh;
-      if (fresh.isEmpty) {
-        radioSongs = suggested.where((s) => !playedIds.contains(s.id)).toList();
-        rlog('[GenreRadio] same-artist filter left nothing — using ${radioSongs.length} unfiltered');
-      }
-
-      if (radioSongs.isEmpty) {
-        rlog('[GenreRadio] no suggestions returned, falling back to _fetchAndPlaySuggestion');
-        _fetchAndPlaySuggestion();
-        return;
-      }
-
-      radioSongs.shuffle();
-      _genreRadioLabel = label;
-      // Append after the completed playlist so prev button still works.
-      _normalQueue = [...completedQueue, ...radioSongs];
-      _normalIndex = completedQueue.length;
-      _historyService.saveQueue(_normalQueue, _normalIndex);
-      _updateAudioHandlerQueue();
-      notifyListeners();
-
-      rlog('[GenreRadio] label="$label", ${radioSongs.length} radio songs queued '
-          '(queue total: ${_normalQueue.length}), starting "${radioSongs.first.title}" '
-          'by ${radioSongs.first.artist}');
-
-      await playSong(radioSongs.first, queue: _normalQueue, fromQueue: true);
-    } catch (e) {
-      rlog('[GenreRadio] error: $e');
-      _fetchAndPlaySuggestion();
-    }
+    await playSong(combined.first, queue: _normalQueue, fromQueue: true);
   }
 
-  /// Offline-first next songs: downloaded tracks that match the finished
-  /// playlist's taste (same artist or same genre). Returns up to [limit]
-  /// songs, excluding anything already in [completedQueue].
+  /// Online next songs: server related songs (Gemini+Last.fm+Firestore) or
+  /// genre playlist fallback. Excludes anything in [playedIds]/[playedArtists].
+  Future<List<Song>> _fetchOnlineNextSongs(
+    Song seed,
+    Set<String> playedIds,
+    Set<String> playedArtists, {
+    int limit = 12,
+  }) async {
+    List<Song> suggested = [];
+    try {
+      suggested = await _serverService.getRelatedSongs(seed.id, limit: 25);
+      rlog('[GenreRadio] related (Up Next) returned ${suggested.length} songs');
+    } catch (e) {
+      rlog('[GenreRadio] related call failed: $e');
+    }
+
+    if (suggested.isEmpty) {
+      final serverId = seed.serverId.isNotEmpty ? seed.serverId : seed.id;
+      rlog('[GenreRadio] no related results — falling back to genreFirst playlist for $serverId');
+      suggested = await _serverService.generatePlaylist(serverId, limit: 25, genreFirst: true);
+      rlog('[GenreRadio] fallback returned ${suggested.length} songs');
+    }
+
+    final fresh = suggested.where((s) =>
+        !playedIds.contains(s.id) &&
+        !playedArtists.contains(s.artist.toLowerCase().trim())
+    ).toList();
+    rlog('[GenreRadio] after played/artist filter: ${fresh.length} songs '
+        '(${suggested.length - fresh.length} filtered out)');
+
+    // Last resort: allow same-artist related songs rather than nothing.
+    if (fresh.isEmpty) {
+      final unfiltered = suggested.where((s) => !playedIds.contains(s.id)).toList();
+      rlog('[GenreRadio] same-artist filter left nothing — using ${unfiltered.length} unfiltered');
+      return unfiltered.take(limit).toList();
+    }
+
+    return fresh.take(limit).toList();
+  }
+
+  /// Offline next songs: downloaded tracks that match the finished playlist's
+  /// taste (same artist or same genre). Returns up to [limit] songs, excluding
+  /// anything already in [completedQueue].
   Future<List<Song>> _pickOfflineNextSongs(List<Song> completedQueue, {int limit = 10}) async {
     final downloaded = await _downloadService.getDownloadedSongs();
     if (downloaded.isEmpty) return [];
