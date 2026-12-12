@@ -1146,6 +1146,26 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         .where((a) => a.isNotEmpty)
         .toSet();
 
+    // Offline-first: prefer downloaded similar songs over network calls.
+    final offlineMatches = await _pickOfflineNextSongs(completedQueue, limit: 10);
+    if (offlineMatches.isNotEmpty) {
+      offlineMatches.shuffle();
+      _genreRadioLabel = 'Offline similar';
+      // Append after the completed playlist so prev button still works.
+      _normalQueue = [...completedQueue, ...offlineMatches];
+      _normalIndex = completedQueue.length;
+      _historyService.saveQueue(_normalQueue, _normalIndex);
+      _updateAudioHandlerQueue();
+      notifyListeners();
+
+      rlog('[GenreRadio] offline matches: ${offlineMatches.length} downloaded songs, '
+          'queue total: ${_normalQueue.length}, starting "${offlineMatches.first.title}" '
+          'by ${offlineMatches.first.artist}');
+
+      await playSong(offlineMatches.first, queue: _normalQueue, fromQueue: true);
+      return;
+    }
+
     final seedGenre = seed.genres.isNotEmpty ? seed.genres.first.trim() : '';
     final label = seedGenre.isNotEmpty ? seedGenre : seed.artist;
     rlog('[GenreRadio] genre="$seedGenre", '
@@ -1208,6 +1228,37 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       rlog('[GenreRadio] error: $e');
       _fetchAndPlaySuggestion();
     }
+  }
+
+  /// Offline-first next songs: downloaded tracks that match the finished
+  /// playlist's taste (same artist or same genre). Returns up to [limit]
+  /// songs, excluding anything already in [completedQueue].
+  Future<List<Song>> _pickOfflineNextSongs(List<Song> completedQueue, {int limit = 10}) async {
+    final downloaded = await _downloadService.getDownloadedSongs();
+    if (downloaded.isEmpty) return [];
+
+    final playedIds = completedQueue.map((s) => s.id).toSet();
+    final playedArtists = completedQueue
+        .map((s) => s.artist.toLowerCase().trim())
+        .where((a) => a.isNotEmpty)
+        .toSet();
+    final queueGenres = <String>{};
+    for (final s in completedQueue) {
+      queueGenres.addAll(s.genres.map((g) => g.toLowerCase().trim()).where((g) => g.isNotEmpty));
+    }
+
+    final matches = <Song>[];
+    for (final s in downloaded) {
+      if (playedIds.contains(s.id)) continue;
+      final artistMatch = playedArtists.contains(s.artist.toLowerCase().trim());
+      final genreMatch = s.genres.any((g) => queueGenres.contains(g.toLowerCase().trim()));
+      if (artistMatch || genreMatch) {
+        matches.add(s);
+      }
+    }
+
+    matches.shuffle();
+    return matches.take(limit).toList();
   }
 
   Future<void> _fetchAndPlaySuggestion() async {
