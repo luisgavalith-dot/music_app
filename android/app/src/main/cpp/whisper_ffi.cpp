@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sched.h>
+#include <filesystem>
 
 typedef struct {
     whisper_context *ctx;
@@ -91,4 +92,43 @@ void whisper_ffi_free_result(char **texts, int64_t *t0, int64_t *t1, int n) {
     }
     free(t0);
     free(t1);
+}
+
+// Stub implementations for Apple Neural Engine functions (not available on Android)
+// These are called in whisper.cpp but guarded by null checks on ctx_aneforge
+// whisper-aneforge.h declares them with extern "C" linkage
+extern "C" {
+
+struct whisper_aneforge_context { int dummy; };
+
+struct whisper_aneforge_context *whisper_aneforge_init(const char *path) {
+    (void)path;
+    return nullptr;
+}
+
+void whisper_aneforge_encode(struct whisper_aneforge_context *ctx, int n0, int n1, const float *mel, float *embd) {
+    (void)ctx; (void)n0; (void)n1; (void)mel; (void)embd;
+}
+
+void whisper_aneforge_free(struct whisper_aneforge_context *ctx) {
+    (void)ctx;
+}
+
+} // extern "C"
+
+// Stub implementations for dlopen/dlsym/dlerror wrappers used by ggml-backend-dl.cpp
+// (excluded from Android build since we don't need dynamic backend loading)
+// ggml-backend-reg.cpp calls these with C++ linkage
+void *dl_load_library(const std::filesystem::path &path) {
+    (void)path;
+    return nullptr;
+}
+
+void *dl_get_sym(void *handle, const char *name) {
+    (void)handle; (void)name;
+    return nullptr;
+}
+
+const char *dl_error() {
+    return "dl not supported on Android";
 }

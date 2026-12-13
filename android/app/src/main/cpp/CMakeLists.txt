@@ -3,23 +3,39 @@ project(whisper_ffi LANGUAGES C CXX)
 
 set(WHISPER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/whisper.cpp" CACHE PATH "Path to whisper.cpp source tree")
 
+# Only include essential ggml source files for Android ARM64
 set(WHISPER_SRCS
-  ${WHISPER_SRC_DIR}/ggml/src/ggml.c
-  ${WHISPER_SRC_DIR}/ggml/src/ggml-alloc.c
-  ${WHISPER_SRC_DIR}/ggml/src/ggml-backend.cpp
-  ${WHISPER_SRC_DIR}/ggml/src/ggml-backend-reg.cpp
-  ${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/ggml-cpu.c
-  ${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/ops.cpp
-  ${WHISPER_SRC_DIR}/ggml/src/ggml-quants.c
-  ${WHISPER_SRC_DIR}/src/whisper.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/whisper_ffi.cpp
+  "${WHISPER_SRC_DIR}/ggml/src/ggml.c"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-alloc.c"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-backend.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-backend-meta.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-backend-reg.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-opt.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-quants.c"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-threading.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/ggml-cpu.c"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/ggml-cpu.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/binary-ops.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/hbm.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/ops.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/quants.c"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/traits.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/unary-ops.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/vec.cpp"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/arch/arm/quants.c"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/tiled/tiled.cpp"
+  "${WHISPER_SRC_DIR}/src/whisper.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/whisper_ffi.cpp"
 )
 
 set(WHISPER_INC_DIRS
-  ${WHISPER_SRC_DIR}
-  ${WHISPER_SRC_DIR}/include
-  ${WHISPER_SRC_DIR}/ggml/include
-  ${WHISPER_SRC_DIR}/ggml/src
+  "${WHISPER_SRC_DIR}"
+  "${WHISPER_SRC_DIR}/include"
+  "${WHISPER_SRC_DIR}/ggml/include"
+  "${WHISPER_SRC_DIR}/ggml/src"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/arch/arm"
+  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/tiled"
 )
 
 add_library(whisper SHARED ${WHISPER_SRCS})
@@ -35,8 +51,10 @@ target_compile_options(whisper PRIVATE
 
 if(ANDROID_ABI STREQUAL "arm64-v8a")
   target_compile_options(whisper PRIVATE -march=armv8.2-a+dotprod)
+  target_compile_definitions(whisper PRIVATE GGML_USE_NEON)
 elseif(ANDROID_ABI STREQUAL "armeabi-v7a")
-  target_compile_options(whisper PRIVATE -mfpu=neon -mfp16-format=ieee)
+  target_compile_options(whisper PRIVATE -mfpu=neon)
+  target_compile_definitions(whisper PRIVATE GGML_USE_NEON)
 endif()
 
 if(CXX_COMPILER_ID MATCHES "Clang|GNU")
@@ -45,9 +63,10 @@ endif()
 
 target_compile_definitions(whisper PRIVATE
   WHISPER_VERSION="1.9.6"
+  PARAKEET_VERSION="1.9.6"
 )
 
-target_link_libraries(whisper PRIVATE android log dl pthread m)
+target_link_libraries(whisper PRIVATE android log dl m)
 
 set_target_properties(whisper PROPERTIES
   LIBRARY_OUTPUT_NAME whisper
