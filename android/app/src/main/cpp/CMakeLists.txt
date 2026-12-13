@@ -6,17 +6,18 @@ set(WHISPER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/whisper.cpp" CACHE PATH "Path t
 set(WHISPER_SRCS
   ${WHISPER_SRC_DIR}/ggml/src/ggml.c
   ${WHISPER_SRC_DIR}/ggml/src/ggml-alloc.c
-  ${WHISPER_SRC_DIR}/ggml/src/ggml-backend.c
+  ${WHISPER_SRC_DIR}/ggml/src/ggml-backend.cpp
   ${WHISPER_SRC_DIR}/ggml/src/ggml-backend-reg.cpp
   ${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/ggml-cpu.c
   ${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/ops.cpp
   ${WHISPER_SRC_DIR}/ggml/src/ggml-quants.c
-  ${WHISPER_SRC_DIR}/whisper.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/whisper_ffi.c
+  ${WHISPER_SRC_DIR}/src/whisper.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/whisper_ffi.cpp
 )
 
 set(WHISPER_INC_DIRS
   ${WHISPER_SRC_DIR}
+  ${WHISPER_SRC_DIR}/include
   ${WHISPER_SRC_DIR}/ggml/include
   ${WHISPER_SRC_DIR}/ggml/src
 )
@@ -41,6 +42,10 @@ endif()
 if(CXX_COMPILER_ID MATCHES "Clang|GNU")
   target_compile_options(whisper PRIVATE -fexceptions -frtti)
 endif()
+
+target_compile_definitions(whisper PRIVATE
+  WHISPER_VERSION="1.9.6"
+)
 
 target_link_libraries(whisper PRIVATE android log dl pthread m)
 

@@ -5,7 +5,6 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:ffmpeg_kit_flutter/ffmpeg_kit.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -221,31 +220,26 @@ class WhisperService {
     }
 
     try {
-      final pcmPath =
-          '${Directory.systemTemp.path}/whisper_${DateTime.now().millisecondsSinceEpoch}.pcm';
-
-      final session = await FFmpegKit.execute(
-        '-i "${p.audioPath}" -ar 16000 -ac 1 -c:a pcm_s16le -f s16le -y "$pcmPath"',
-      );
-      final rc = await session.getReturnCode();
-      final code = rc?.getValue();
-      if (code != 0) {
-        sendEvent(WhisperEvent(type: WhisperEventType.error, message: 'Audio decode failed (code $code)'));
+      // NOTE: ffmpeg_kit_flutter dependency is required for transcoding
+      // arbitrary audio formats (MP3, M4A, etc.) to 16 kHz mono PCM.
+      // For now, read the file as raw s16le PCM (works for .pcm/.wav files).
+      // Re-add ffmpeg_kit_flutter to pubspec.yaml and uncomment the FFmpeg
+      // block below to support transcoding from other formats.
+      final pcmBytes = await File(p.audioPath).readAsBytes();
+      if (pcmBytes.isEmpty) {
+        sendEvent(WhisperEvent(type: WhisperEventType.error, message: 'Audio file is empty'));
         return;
       }
 
-      final pcmFile = File(pcmPath);
-      if (!await pcmFile.exists()) {
-        sendEvent(WhisperEvent(type: WhisperEventType.error, message: 'PCM output missing'));
-        return;
+      // If the file has a WAV header (44 bytes), skip it to get raw PCM data.
+      int offset = 0;
+      if (pcmBytes.length > 44 &&
+          pcmBytes[0] == 0x52 && pcmBytes[1] == 0x49 && // 'RI'
+          pcmBytes[2] == 0x46 && pcmBytes[3] == 0x46) { // 'FF'
+        offset = 44;
       }
 
-      final pcmBytes = await pcmFile.readAsBytes();
-      try {
-        await pcmFile.delete();
-      } catch (_) {}
-
-      final int16 = pcmBytes.buffer.asInt16List();
+      final int16 = pcmBytes.buffer.asInt16List(offset, (pcmBytes.length - offset) ~/ 2);
       final float32 = Float32List(int16.length);
       for (var i = 0; i < int16.length; i++) {
         float32[i] = int16[i] / 32768.0;

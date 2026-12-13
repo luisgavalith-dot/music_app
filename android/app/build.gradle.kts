@@ -40,10 +40,11 @@ android {
         ndk {
             abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86"))
         }
-        externalNativeBuild {
-            cmake {
-                path = "jni/CMakeLists.txt"
-            }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
         }
     }
 

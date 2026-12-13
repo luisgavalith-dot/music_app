@@ -1,6 +1,7 @@
 #include <whisper.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sched.h>
 
 typedef struct {
     whisper_context *ctx;
@@ -54,7 +55,7 @@ int whisper_ffi_transcribe(
     int ret = whisper_full(h->ctx, params, samples, n_samples);
     if (ret != 0) return ret;
 
-    int n = whisper_full_get_segment_count(h->ctx);
+    int n = whisper_full_n_segments(h->ctx);
     *out_n = n;
 
     char **texts = (char **)malloc((size_t)n * sizeof(char *));
