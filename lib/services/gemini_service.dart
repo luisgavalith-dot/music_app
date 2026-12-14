@@ -55,10 +55,10 @@ class GeminiService {
     return Map<String, dynamic>.from(jsonDecode(raw));
   }
 
-  Future<void> _saveToCache(String key, SongMetadata metadata) async {
+  Future<void> _saveToCache(String key, Map<String, dynamic> data) async {
     final prefs = await SharedPreferences.getInstance();
     final cache = await _loadCache();
-    cache[key] = metadata.toJson();
+    cache[key] = data;
     await prefs.setString(_cacheKey, jsonEncode(cache));
   }
 
@@ -124,7 +124,7 @@ Title: "$videoTitle"'''
         final metadata = SongMetadata.fromJson(jsonDecode(cleaned));
         rlog('[Gemini] artist=${metadata.artist}, genre=${metadata.genre}, isMix=${metadata.isMix}');
         rlog('[Gemini] queries=${metadata.suggestedQueries}');
-        await _saveToCache(key, metadata);
+        await _saveToCache(key, metadata.toJson());
         return metadata;
       } catch (e) {
         rlog('[Gemini] JSON parse error: $e\nRaw: $cleaned');
@@ -159,4 +159,112 @@ Title: "$videoTitle"'''
       suggestedQueries: ['$artist most popular songs', '$artist best hits'],
     );
   }
+
+  /// Extract artist and clean title from a raw YouTube video title.
+  /// Uses Gemini API when available, falls back to regex.
+  /// Results are cached by raw title.
+  Future<SongInfo> extractSongInfo(String? rawTitle) async {
+    final key = (rawTitle ?? '').toLowerCase();
+
+    // 1. Check cache
+    final cache = await _loadCache();
+    if (cache.containsKey(key)) {
+      final data = cache[key];
+      return SongInfo(
+        artist: data['artist'] ?? '',
+        title: data['title'] ?? rawTitle,
+      );
+    }
+
+    // 2. Try Gemini API
+    if (_hasApiKey) {
+      try {
+        final response = await _client.post(
+          Uri.parse('$_endpoint?key=${ApiConfig.geminiApiKey}'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'contents': [
+              {
+                'parts': [
+                  {
+                    'text': '''Analyze this YouTube music title. Return ONLY this JSON (no markdown):
+{"artist":"<name>","title":"<clean title>"}
+
+Rules:
+- artist = detected artist name (empty string if unknown)
+- title = clean song title WITHOUT the artist name, without parentheticals like "(Official Video)", "[Lyrics]", etc.
+- Remove words like official, video, audio, lyrics, hd, 4k, letra
+- If title contains " - ", the part before " - " is typically the artist
+
+Title: "$rawTitle"'''
+                  }
+                ]
+              }
+            ],
+            'generationConfig': {'maxOutputTokens': 512, 'temperature': 0.2},
+          }),
+        );
+
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          final text = data['candidates']?[0]?['content']?['parts']?[0]?['text'] as String?;
+          if (text != null) {
+            final cleaned = text.replaceAll(RegExp(r'```json|```'), '').trim();
+            try {
+              final json = jsonDecode(cleaned);
+              final artist = (json['artist'] ?? '').toString();
+              final title = (json['title'] ?? rawTitle).toString();
+              final result = SongInfo(artist: artist, title: title);
+              await _saveToCache(key, {'artist': result.artist, 'title': result.title});
+              rlog('[Gemini] song info: artist="$artist", title="$title"');
+              return result;
+            } catch (e) {
+              rlog('[Gemini] song info JSON parse error: $e\nRaw: $cleaned');
+            }
+          }
+        } else {
+          rlog('[Gemini] song info API error ${response.statusCode}');
+        }
+      } catch (e) {
+        rlog('[Gemini] song info exception: $e');
+      }
+    }
+
+    // 3. Fallback to regex
+    return _regexExtractSongInfo(rawTitle ?? '');
+  }
+
+  SongInfo _regexExtractSongInfo(String rawTitle) {
+    final cleaned = rawTitle
+        .replaceAll(RegExp(r'\(.*?\)|\[.*?\]'), '')
+        .replaceAll(RegExp(r'official|video|audio|lyrics|hd|4k|letra', caseSensitive: false), '')
+        .trim();
+
+    String? artist;
+    String title = cleaned;
+
+    if (cleaned.contains(' - ')) {
+      final parts = cleaned.split(' - ');
+      artist = parts.first.trim().split(' ').length <= parts.last.trim().split(' ').length
+          ? parts.first.trim()
+          : parts.last.trim();
+      title = parts.where((p) => p.trim().toLowerCase() != artist!.toLowerCase()).join(' - ').trim();
+    } else if (cleaned.contains(', ')) {
+      artist = cleaned.split(', ').last.trim().replaceAll(RegExp(r'\s*-\s*$'), '').trim();
+      title = cleaned.split(', ').first.trim();
+    }
+
+    return SongInfo(
+      artist: artist ?? '',
+      title: title.isEmpty ? rawTitle : title,
+    );
+  }
+}
+
+/// Result of song info extraction: artist name and clean title.
+class SongInfo {
+  final String artist;
+  final String title;
+
+  SongInfo({required this.artist, required this.title});
 }

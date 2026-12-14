@@ -145,24 +145,6 @@ List<Song> _deduplicateSongs(List<Song> songs) {
   return best.values.toList();
 }
 
-Song _videoToSong(Video video, {String album = '', SongType type = SongType.song}) {
-  // New songs from YouTube fallback: title/artist left empty (no AI cleanup),
-  // raw title preserved in originalName. Server/Firestore songs keep their
-  // stored title/artist via _mapSongs.
-  final rawTitle = video.title;
-  return Song(
-    id: video.id.value,
-    title: '',
-    artist: '',
-    album: album,
-    imageUrl: video.thumbnails.highResUrl,
-    originalName: rawTitle,
-    audioUrl: '',
-    duration: video.duration ?? Duration.zero,
-    type: type,
-  );
-}
-
 class YouTubeService {
   final YoutubeGateway _gateway;
   final http.Client _httpClient;
@@ -180,6 +162,33 @@ class YouTubeService {
     _downloadService = downloadService ?? DownloadService();
   }
 
+  Future<Song> _videoToSong(Video video, {String album = '', SongType type = SongType.song}) async {
+    // New songs from YouTube fallback: derive title/artist from raw title via Gemini,
+    // raw title preserved in originalName. Server/Firestore songs keep their
+    // stored title/artist via _mapSongs.
+    final rawTitle = video.title ?? '';
+
+    SongInfo info;
+    try {
+      info = await _gemini.extractSongInfo(rawTitle);
+    } catch (e) {
+      rlog('[YouTubeService] extractSongInfo error for "$rawTitle": $e');
+      info = SongInfo(artist: '', title: rawTitle);
+    }
+
+    return Song(
+      id: video.id.value,
+      title: info.title,
+      artist: info.artist,
+      album: album,
+      imageUrl: video.thumbnails.highResUrl,
+      originalName: rawTitle,
+      audioUrl: '',
+      duration: video.duration ?? Duration.zero,
+      type: type,
+    );
+  }
+
   /// The YoutubeHttpClient used internally — reuse for stream playback so that
   /// rqh=1 URLs are fetched with the same session that generated them.
   YoutubeHttpClient? get ytHttpClient =>
@@ -192,11 +201,11 @@ class YouTubeService {
 
         final videos = await _gateway.search(query, limit: 30);
         // Simple heuristic for type in basic search
-        final songs = _deduplicateSongs(videos.map((v) {
+        final songs = _deduplicateSongs(await Future.wait(videos.map((v) async {
           var type = SongType.song;
           if (v.duration != null && v.duration!.inMinutes > 15) type = SongType.mix;
           return _videoToSong(v, type: type);
-        }).toList());
+        })));
 
         return MusicSearchResult(songs: songs);
       }, const MusicSearchResult(), tag: 'YouTubeService.searchSongs');
@@ -242,13 +251,13 @@ class YouTubeService {
         final serverSongs = await _server.getTrending(limit: 20);
         if (serverSongs.isNotEmpty) return serverSongs;
         final videos = await _gateway.search('trending music', limit: 20);
-        return _deduplicateSongs(videos.map(_videoToSong).toList());
+        return _deduplicateSongs(await Future.wait(videos.map((v) => _videoToSong(v))));
       }, [], tag: 'YouTubeService.getTrendingMusic');
 
   Future<List<Song>> getPlaylistSongs(String playlistId) =>
       safeCall(() async {
         final result = await _gateway.getPlaylistVideos(playlistId);
-        return result.videos.map((v) => _videoToSong(v, album: result.playlistTitle)).toList();
+        return await Future.wait(result.videos.map((v) => _videoToSong(v, album: result.playlistTitle)));
       }, [], tag: 'YouTubeService.getPlaylistSongs');
 
   Future<bool> testYouTubeConnectivity() =>
@@ -261,7 +270,7 @@ class YouTubeService {
   Future<List<Song>> searchByQuery(String query, {int maxResults = 20}) =>
       safeCall(() async {
         final videos = await _gateway.search(query, limit: maxResults);
-        return _deduplicateSongs(videos.map(_videoToSong).toList());
+        return _deduplicateSongs(await Future.wait(videos.map((v) => _videoToSong(v))));
       }, [], tag: 'YouTubeService.searchByQuery');
 
   Future<List<Song>> getSuggestedSongs(String videoId, {int maxResults = 5, String? knownTitle}) =>
@@ -272,11 +281,10 @@ class YouTubeService {
         //   final query = metadata?.randomQuery() ?? _extractSearchQuery(title, '');
         final query = _extractSearchQuery(title, '');
         final videos = await _gateway.search(query, limit: maxResults + 3);
-        return videos
+        return await Future.wait(videos
             .where((v) => v.id.value != videoId)
             .take(maxResults)
-            .map(_videoToSong)
-            .toList();
+            .map((v) => _videoToSong(v)));
       }, [], tag: 'YouTubeService.getSuggestedSongs');
 
   String _extractSearchQuery(String title, String channelAuthor) {
@@ -333,7 +341,9 @@ class YouTubeService {
           try {
             final videos = await _gateway.search(query, limit: limit + 2);
             results.addAll(
-              videos.where((v) => !likedIds.contains(v.id.value)).take(limit).map(_videoToSong),
+              await Future.wait(
+                videos.where((v) => !likedIds.contains(v.id.value)).take(limit).map((v) => _videoToSong(v)),
+              ),
             );
             succeeded = true;
             break;
