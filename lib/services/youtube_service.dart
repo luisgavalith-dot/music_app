@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../models/music_models.dart';
 import 'gemini_service.dart';
 import 'lastfm_service.dart';
+import 'music_metadata_service.dart';
 import '../utils/safe_call.dart';
 import 'audio_cache_service.dart';
 import 'download_service.dart';
@@ -149,6 +150,7 @@ class YouTubeService {
   final YoutubeGateway _gateway;
   final http.Client _httpClient;
   final GeminiService _gemini;
+  final MusicMetadataService _musicMetadata;
   final AudioCacheService _audioCache = AudioCacheService();
   final MusicServerService _server;
   final StreamUrlCache _streamUrlCache = StreamUrlCache();
@@ -158,28 +160,55 @@ class YouTubeService {
       : _gateway = gateway ?? YoutubeExplodeGateway(),
         _httpClient = httpClient ?? http.Client(),
         _gemini = gemini ?? GeminiService(),
+        _musicMetadata = MusicMetadataService(),
         _server = server ?? MusicServerService() {
     _downloadService = downloadService ?? DownloadService();
   }
 
   Future<Song> _videoToSong(Video video, {String album = '', SongType type = SongType.song}) async {
-    // New songs from YouTube fallback: derive title/artist from raw title via Gemini,
-    // raw title preserved in originalName. Server/Firestore songs keep their
-    // stored title/artist via _mapSongs.
+    // New songs from YouTube fallback: derive title/artist from raw title via
+    // music metadata APIs (Apple Music → Deezer → MusicBrainz), falling back
+    // to Gemini AI, then raw title. Raw title preserved in originalName.
     final rawTitle = video.title ?? '';
 
-    SongInfo info;
+    String title = rawTitle;
+    String artist = '';
+
+    // 1. Try music metadata APIs (Apple Music → Deezer → MusicBrainz)
     try {
-      info = await _gemini.extractSongInfo(rawTitle);
+      final metadata = await _musicMetadata.getSongMetadata(rawTitle);
+      if (metadata != null && (metadata.title.isNotEmpty || metadata.artist.isNotEmpty)) {
+        title = metadata.title.isNotEmpty ? metadata.title : rawTitle;
+        artist = metadata.artist;
+      }
     } catch (e) {
-      rlog('[YouTubeService] extractSongInfo error for "$rawTitle": $e');
-      info = SongInfo(artist: '', title: rawTitle);
+      rlog('[YouTubeService] music metadata error for "$rawTitle": $e');
+    }
+
+    // 2. Fall back to Gemini AI text parsing
+    if (title == rawTitle && artist.isEmpty) {
+      try {
+        final info = await _gemini.extractSongInfo(rawTitle);
+        if (info.title.isNotEmpty) title = info.title;
+        if (info.artist.isNotEmpty) artist = info.artist;
+      } catch (e) {
+        rlog('[YouTubeService] Gemini extractSongInfo error for "$rawTitle": $e');
+      }
+    }
+
+    // 3. Fall back to raw title with basic cleaning
+    if (title == rawTitle) {
+      final cleaned = rawTitle
+          .replaceAll(RegExp(r'\(.*?\)|\[.*?\]'), '')
+          .replaceAll(RegExp(r'official|video|audio|lyrics|hd|4k|letra', caseSensitive: false), '')
+          .trim();
+      if (cleaned.isNotEmpty) title = cleaned;
     }
 
     return Song(
       id: video.id.value,
-      title: info.title,
-      artist: info.artist,
+      title: title,
+      artist: artist,
       album: album,
       imageUrl: video.thumbnails.highResUrl,
       originalName: rawTitle,

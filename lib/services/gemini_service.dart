@@ -7,27 +7,39 @@ import '../config/api_config.dart';
 
 class SongMetadata {
   final String artist;
+  final String title;
+  final String album;
   final String genre;
+  final String imageUrl;
   final bool isMix;
   final List<String> suggestedQueries;
 
   SongMetadata({
     required this.artist,
+    required this.title,
+    required this.album,
     required this.genre,
+    required this.imageUrl,
     required this.isMix,
     required this.suggestedQueries,
   });
 
   factory SongMetadata.fromJson(Map<String, dynamic> json) => SongMetadata(
         artist: json['artist'] ?? '',
+        title: json['title'] ?? '',
+        album: json['album'] ?? '',
         genre: json['genre'] ?? '',
+        imageUrl: json['imageUrl'] ?? '',
         isMix: json['isMix'] ?? false,
         suggestedQueries: List<String>.from(json['suggestedQueries'] ?? []),
       );
 
   Map<String, dynamic> toJson() => {
         'artist': artist,
+        'title': title,
+        'album': album,
         'genre': genre,
+        'imageUrl': imageUrl,
         'isMix': isMix,
         'suggestedQueries': suggestedQueries,
       };
@@ -154,7 +166,10 @@ Title: "$videoTitle"'''
     if (artist == null || artist.isEmpty) return null;
     return SongMetadata(
       artist: artist,
+      title: artist.isEmpty ? title : '',
+      album: '',
       genre: '',
+      imageUrl: '',
       isMix: false,
       suggestedQueries: ['$artist most popular songs', '$artist best hits'],
     );
