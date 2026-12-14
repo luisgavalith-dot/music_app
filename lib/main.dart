@@ -21,6 +21,7 @@ import 'screens/onboarding_screen.dart';
 import 'services/youtube_service.dart';
 import 'services/update_service.dart';
 import 'services/profile_service.dart';
+import 'services/api_service.dart';
 import 'widgets/mini_equalizer.dart';
 import 'widgets/mesh_gradient.dart';
 import 'package:audio_session/audio_session.dart';
@@ -30,8 +31,8 @@ void main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   
   await WhisperService.instance.ensureModel(
-    modelUrl: 'https://your-cdn.example.com/ggml-base.q5_0.bin',
-    expectedSha256: 'replace-with-actual-sha256',
+    modelUrl: '${ApiService.baseUrl}/songs/whisper-model',
+    expectedSha256: 'replace-with-actual-sha256-of-your-model',
   );
   
   if (defaultTargetPlatform == TargetPlatform.android) {
