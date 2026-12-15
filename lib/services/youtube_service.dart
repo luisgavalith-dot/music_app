@@ -278,7 +278,9 @@ class YouTubeService {
   Future<List<Song>> getTrendingMusic() =>
       safeCall(() async {
         final serverSongs = await _server.getTrending(limit: 20);
-        if (serverSongs.isNotEmpty) return serverSongs;
+        // Filter out songs with empty titles (from before AI cleanup was added)
+        final validSongs = serverSongs.where((s) => s.title.isNotEmpty).toList();
+        if (validSongs.isNotEmpty) return validSongs;
         final videos = await _gateway.search('trending music', limit: 20);
         return _deduplicateSongs(await Future.wait(videos.map((v) => _videoToSong(v))));
       }, [], tag: 'YouTubeService.getTrendingMusic');
@@ -331,10 +333,12 @@ class YouTubeService {
   }
 
   Future<List<Song>> getSuggestionsFromHistory(List<Song> likedSongs, {int maxResults = 10}) {
-    if (likedSongs.isEmpty) return Future.value([]);
+    // Filter out songs with empty artist (from before AI metadata cleanup)
+    final validLikedSongs = likedSongs.where((s) => s.artist.isNotEmpty).toList();
+    if (validLikedSongs.isEmpty) return Future.value([]);
     return safeCall(() async {
       final artistCount = <String, int>{};
-      for (final s in likedSongs) {
+      for (final s in validLikedSongs) {
         artistCount[s.artist] = (artistCount[s.artist] ?? 0) + 1;
       }
       final topArtists = (artistCount.entries.toList()
