@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:music_app/utils/logger.dart';
+import '../models/music_models.dart';
 import 'gemini_service.dart';
 
 /// Tamplay-style song metadata lookup using public music APIs.
@@ -13,8 +14,56 @@ class MusicMetadataService {
   static const _deezerEndpoint = 'https://api.deezer.com/search';
   static const _musicBrainzEndpoint = 'https://musicbrainz.org/ws/2/recording';
 
+  final GeminiService _gemini;
   final http.Client _client;
-  MusicMetadataService({http.Client? client}) : _client = client ?? http.Client();
+  MusicMetadataService({http.Client? client, GeminiService? gemini})
+      : _client = client ?? http.Client(),
+        _gemini = gemini ?? GeminiService();
+
+  static bool _needsEnrichment(Song song) {
+    const unknownTitles = {'Unknown Title', 'unknown title', ''};
+    const unknownArtists = {'Unknown Artist', 'unknown artist', ''};
+    return unknownTitles.contains(song.title.trim()) ||
+        unknownArtists.contains(song.artist.trim());
+  }
+
+  /// Enrich [song] with title/artist from metadata APIs if the stored values
+  /// are empty or placeholder strings. Uses [originalName] as the search query.
+  /// Returns a new [Song] with updated fields, or the original if already good.
+  Future<Song> enrichIfNeeded(Song song) async {
+    if (!_needsEnrichment(song)) return song;
+
+    final query = song.originalName.isNotEmpty ? song.originalName : song.title;
+    if (query.isEmpty || query == 'Unknown Title') return song;
+
+    String title = song.title;
+    String artist = song.artist;
+
+    // 1. Try music metadata APIs (Apple Music → Deezer → MusicBrainz)
+    try {
+      final metadata = await getSongMetadata(query);
+      if (metadata != null) {
+        if (metadata.title.isNotEmpty) title = metadata.title;
+        if (metadata.artist.isNotEmpty) artist = metadata.artist;
+      }
+    } catch (e) {
+      rlog('[MusicMetadata] enrichIfNeeded metadata error for "$query": $e');
+    }
+
+    // 2. Fall back to Gemini if still missing artist
+    if (artist == song.artist || artist == 'Unknown Artist' || artist.isEmpty) {
+      try {
+        final info = await _gemini.extractSongInfo(query);
+        if (info.title.isNotEmpty) title = info.title;
+        if (info.artist.isNotEmpty) artist = info.artist;
+      } catch (e) {
+        rlog('[MusicMetadata] enrichIfNeeded Gemini error for "$query": $e');
+      }
+    }
+
+    if (title == song.title && artist == song.artist) return song;
+    return song.copyWith(title: title, artist: artist);
+  }
 
   /// Resolve song metadata from a raw YouTube video title.
   ///
