@@ -1,0 +1,9 @@
+#ifndef GGML_VERSION_H
+#define GGML_VERSION_H
+#define GGML_VERSION_MAJOR 1
+#define GGML_VERSION_MINOR 9
+#define GGML_VERSION_PATCH 6
+#define GGML_VERSION_STRING "1.9.6"
+#define GGML_VERSION "1.9.6"
+#define GGML_COMMIT "unknown"
+#endif

@@ -3,7 +3,9 @@ project(whisper_ffi LANGUAGES C CXX)
 
 set(WHISPER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/whisper.cpp" CACHE PATH "Path to whisper.cpp source tree")
 
-# Only include essential ggml source files for Android ARM64
+# Only include the essential ggml source files for Android.
+# ggml-cpu.c and ggml-version.h live in whisper_overrides because they need
+# Android NDK compatibility fixes that are not in the pinned upstream commit.
 set(WHISPER_SRCS
   "${WHISPER_SRC_DIR}/ggml/src/ggml.c"
   "${WHISPER_SRC_DIR}/ggml/src/ggml-alloc.c"
@@ -13,7 +15,7 @@ set(WHISPER_SRCS
   "${WHISPER_SRC_DIR}/ggml/src/ggml-opt.cpp"
   "${WHISPER_SRC_DIR}/ggml/src/ggml-quants.c"
   "${WHISPER_SRC_DIR}/ggml/src/ggml-threading.cpp"
-  "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/ggml-cpu.c"
+  "${CMAKE_CURRENT_SOURCE_DIR}/whisper_overrides/ggml-cpu.c"
   "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/ggml-cpu.cpp"
   "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/binary-ops.cpp"
   "${WHISPER_SRC_DIR}/ggml/src/ggml-cpu/hbm.cpp"
@@ -29,6 +31,7 @@ set(WHISPER_SRCS
 )
 
 set(WHISPER_INC_DIRS
+  "${CMAKE_CURRENT_SOURCE_DIR}/whisper_overrides"
   "${WHISPER_SRC_DIR}"
   "${WHISPER_SRC_DIR}/include"
   "${WHISPER_SRC_DIR}/ggml/include"
