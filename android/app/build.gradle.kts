@@ -33,7 +33,7 @@ android {
 
     defaultConfig {
         applicationId = "com.lxmw.musicapp"
-        minSdk = 23  // hardcoded — Flutter default is 21; Firebase Auth requires 23+
+        minSdk = 24  // above Flutter's migration range; satisfies Firebase Auth (23+)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
