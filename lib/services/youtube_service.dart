@@ -156,11 +156,11 @@ class YouTubeService {
   final StreamUrlCache _streamUrlCache = StreamUrlCache();
   late final DownloadService _downloadService;
 
-  YouTubeService({YoutubeGateway? gateway, http.Client? httpClient, GeminiService? gemini, LastFmService? lastFm, DownloadService? downloadService, MusicServerService? server})
+  YouTubeService({YoutubeGateway? gateway, http.Client? httpClient, GeminiService? gemini, MusicMetadataService? musicMetadata, LastFmService? lastFm, DownloadService? downloadService, MusicServerService? server})
       : _gateway = gateway ?? YoutubeExplodeGateway(),
         _httpClient = httpClient ?? http.Client(),
         _gemini = gemini ?? GeminiService(),
-        _musicMetadata = MusicMetadataService(),
+        _musicMetadata = musicMetadata ?? MusicMetadataService(),
         _server = server ?? MusicServerService() {
     _downloadService = downloadService ?? DownloadService();
   }

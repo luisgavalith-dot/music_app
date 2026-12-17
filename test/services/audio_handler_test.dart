@@ -50,6 +50,7 @@ void main() {
         album: 'Album',
         imageUrl: 'https://img.example.com/thumb.jpg',
         audioUrl: audioUrl,
+        originalName: 'Original Title',
         duration: const Duration(seconds: 200),
       );
 

@@ -6,18 +6,20 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 import 'package:music_app/services/youtube_service.dart';
 import 'package:music_app/services/music_server_service.dart';
+import 'package:music_app/services/music_metadata_service.dart';
 import 'package:music_app/services/gemini_service.dart';
 import 'package:music_app/models/music_models.dart';
 
 import 'youtube_service_test.mocks.dart';
 
-@GenerateMocks([YoutubeGateway, http.Client, MusicServerService, GeminiService])
+@GenerateMocks([YoutubeGateway, http.Client, MusicServerService, GeminiService, MusicMetadataService])
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late MockYoutubeGateway mockGateway;
   late MockClient mockHttpClient;
   late MockMusicServerService mockServer;
   late MockGeminiService mockGemini;
+  late MockMusicMetadataService mockMusicMetadata;
   late YouTubeService service;
 
   // VideoId requires a valid 11-character YouTube video ID format
@@ -55,10 +57,24 @@ void main() {
     mockHttpClient = MockClient();
     mockServer = MockMusicServerService();
     mockGemini = MockGeminiService();
+    mockMusicMetadata = MockMusicMetadataService();
     when(mockServer.searchSongs(any)).thenAnswer((_) async => const MusicSearchResult());
     when(mockServer.getTrending(limit: anyNamed('limit'))).thenAnswer((_) async => []);
     when(mockGemini.getSongMetadata(any)).thenAnswer((_) async => null);
-    service = YouTubeService(gateway: mockGateway, httpClient: mockHttpClient, server: mockServer, gemini: mockGemini);
+    // No metadata match by default; echo the raw title from the Gemini fallback
+    // so tests don't depend on the network or on canned metadata.
+    when(mockMusicMetadata.getSongMetadata(any)).thenAnswer((_) async => null);
+    when(mockGemini.extractSongInfo(any)).thenAnswer((invocation) async {
+      final rawTitle = invocation.positionalArguments.first as String?;
+      return SongInfo(artist: '', title: rawTitle ?? '');
+    });
+    service = YouTubeService(
+      gateway: mockGateway,
+      httpClient: mockHttpClient,
+      server: mockServer,
+      gemini: mockGemini,
+      musicMetadata: mockMusicMetadata,
+    );
   });
 
   group('YouTubeService.searchSongs', () {
@@ -88,6 +104,15 @@ void main() {
           id: 'dQw4w9WgXcQ', title: 'My Song', author: 'My Artist', duration: const Duration(seconds: 180));
       when(mockGateway.search(any, limit: anyNamed('limit')))
           .thenAnswer((_) async => [video]);
+      when(mockMusicMetadata.getSongMetadata('My Song')).thenAnswer((_) async => SongMetadata(
+            artist: 'My Artist',
+            title: 'My Song',
+            album: '',
+            genre: '',
+            imageUrl: '',
+            isMix: false,
+            suggestedQueries: const [],
+          ));
 
       final result = await service.searchSongs('My Song');
 
