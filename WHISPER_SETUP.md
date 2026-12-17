@@ -51,7 +51,7 @@ The CMake build compiles `ggml` + `whisper.cpp` + `whisper_ffi.c` into `libwhisp
 - Results are cached as JSON in `app_documents/whisper_cache/<hash>.json` keyed by song id + audio URL + title + artist, so re-plays skip re-transcription.
 
 ## 6. ABI notes
-`build.gradle.kts` builds all four ABIs. `whisper.cpp` is compiled with `-O3 -ffast-math`; arm64 gets `-march=armv8.2-a+dotprod` for quantized matmul acceleration.
+`flutter build apk --release --split-per-abi` produces arm64-v8a, armeabi-v7a and x86_64 APKs. Do not add an `ndk.abiFilters` block while using `--split-per-abi`: AGP rejects conflicting ABI filters. `whisper.cpp` is compiled with `-O3 -ffast-math`; arm64 gets `-march=armv8.2-a+dotprod` for quantized matmul acceleration.
 
 ## 7. Permissions
 No new Android permissions are strictly required (model download uses internet, which the app already has). If targeting scoped storage on older Android, ensure `requestLegacyExternalStorage` or use `path_provider` documents dir (already used).
