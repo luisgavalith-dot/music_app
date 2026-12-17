@@ -1,14 +1,13 @@
 # Whisper STT Integration — Build & Setup
 
-## 1. Clone whisper.cpp source (required)
-The native library is built from whisper.cpp. It is NOT vendored in this repo (large). Clone it into the jni folder:
+## 1. Initialize whisper.cpp source (required)
+The native library is built from whisper.cpp, included as a git submodule at `android/app/src/main/cpp/whisper.cpp` (pinned to an upstream commit). Initialize it after cloning:
 
 ```bash
-cd android/app/src/main/jni
-git clone --depth 1 https://github.com/ggerganov/whisper.cpp.git
+git submodule update --init --recursive
 ```
 
-This adds `jni/whisper.cpp/` with `ggml/`, `whisper.cpp`, `whisper.h`, etc.
+The Android NDK compatibility changes for `ggml-cpu.c` and `ggml-version.h` live in `android/app/src/main/cpp/whisper_overrides/` and are selected by `CMakeLists.txt`, so the submodule can stay at the upstream commit. CI checks out submodules recursively.
 
 ## 2. Model file (~60 MB)
 `WhisperService.ensureModel()` downloads `ggml-base.bin` from a URL you host. Whisper.cpp does not ship a model in the repo, and redistributing one may be restricted. Provide your own:
