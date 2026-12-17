@@ -8,6 +8,7 @@ class Song {
   final String album;
   final String imageUrl;
   final String originalName; // raw/uncleaned name (e.g. YouTube video title before cleaning)
+  final DateTime? releaseDate; // release date from metadata APIs (Apple Music, Deezer, MusicBrainz)
   String audioUrl;
   final Duration duration;
   final List<String> genres; // genre tags from server
@@ -29,6 +30,7 @@ class Song {
     this.streamUrl,
     this.streamUrlExpiresAt,
     this.type = SongType.song,
+    this.releaseDate,
   });
 
   bool get hasValidStreamUrl =>
@@ -56,6 +58,9 @@ class Song {
         (e) => e.name == (json['type'] ?? 'song'),
         orElse: () => SongType.song,
       ),
+      releaseDate: json['releaseDate'] != null
+          ? DateTime.tryParse(json['releaseDate'])
+          : null,
     );
   }
 
@@ -64,6 +69,7 @@ class Song {
     'imageUrl': imageUrl, 'originalName': originalName, 'audioUrl': audioUrl,
     'duration': duration.inSeconds, 'genres': genres,
     'type': type.name,
+    if (releaseDate != null) 'releaseDate': releaseDate!.toIso8601String(),
     if (streamUrl != null) 'streamUrl': streamUrl,
     if (streamUrlExpiresAt != null) 'streamUrlExpiresAt': streamUrlExpiresAt!.toIso8601String(),
   };
@@ -81,6 +87,7 @@ class Song {
     List<String>? genres,
     String? streamUrl,
     DateTime? streamUrlExpiresAt,
+    String? releaseDate,
     SongType? type,
   }) {
     return Song(
@@ -97,6 +104,7 @@ class Song {
       streamUrl: streamUrl ?? this.streamUrl,
       streamUrlExpiresAt: streamUrlExpiresAt ?? this.streamUrlExpiresAt,
       type: type ?? this.type,
+      releaseDate: releaseDate ?? this.releaseDate,
     );
   }
 }

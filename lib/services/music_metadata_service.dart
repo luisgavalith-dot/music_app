@@ -139,6 +139,7 @@ class MusicMetadataService {
         suggestedQueries: [],
         album: collectionName,
         imageUrl: artwork.replaceAll('100x100bb', '600x600bb'), // higher-res cover
+        releaseDate: (item['releaseDate'] ?? '').toString(),
       );
 
       // Prefer results where the title contains a significant part of the query
@@ -180,6 +181,7 @@ class MusicMetadataService {
         suggestedQueries: [],
         album: album,
         imageUrl: cover,
+        releaseDate: (item['release_date'] ?? '').toString(),
       );
 
       if (_isGoodMatch(query, title, artist)) {
@@ -234,6 +236,7 @@ class MusicMetadataService {
         suggestedQueries: [],
         album: album,
         imageUrl: '', // MusicBrainz doesn't directly provide cover art URLs
+        releaseDate: (item['release-date'] ?? '').toString(),
       );
 
       if (_isGoodMatch(query, title, artistName)) {

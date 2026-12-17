@@ -257,6 +257,9 @@ class MusicServerService {
       streamUrlExpiresAt: s['streamUrlExpiresAt'] != null
           ? DateTime.tryParse(s['streamUrlExpiresAt'] as String)
           : null,
+      releaseDate: s['releaseDate'] != null
+          ? DateTime.tryParse(s['releaseDate'] as String)
+          : null,
     )).toList();
     // Enrich songs that are missing title/artist using metadata APIs + Gemini.
     return await Future.wait(raw.map((s) => _musicMetadata.enrichIfNeeded(s)));

@@ -11,6 +11,7 @@ class SongMetadata {
   final String album;
   final String genre;
   final String imageUrl;
+  final String? releaseDate;
   final bool isMix;
   final List<String> suggestedQueries;
 
@@ -22,14 +23,16 @@ class SongMetadata {
     required this.imageUrl,
     required this.isMix,
     required this.suggestedQueries,
+    this.releaseDate,
   });
 
-  factory SongMetadata.fromJson(Map<String, dynamic> json) => SongMetadata(
+    factory SongMetadata.fromJson(Map<String, dynamic> json) => SongMetadata(
         artist: json['artist'] ?? '',
         title: json['title'] ?? '',
         album: json['album'] ?? '',
         genre: json['genre'] ?? '',
         imageUrl: json['imageUrl'] ?? '',
+        releaseDate: json['releaseDate'],
         isMix: json['isMix'] ?? false,
         suggestedQueries: List<String>.from(json['suggestedQueries'] ?? []),
       );
@@ -40,6 +43,7 @@ class SongMetadata {
         'album': album,
         'genre': genre,
         'imageUrl': imageUrl,
+        'releaseDate': releaseDate,
         'isMix': isMix,
         'suggestedQueries': suggestedQueries,
       };
