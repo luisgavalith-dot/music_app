@@ -31,7 +31,7 @@ void main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   
   await WhisperService.instance.ensureModel(
-    modelUrl: '${ApiService.baseUrl}/songs/whisper-model',
+    modelUrl: '${ApiService.baseUrl}/model/whisper',
     expectedSha256: '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898',
   );
   
