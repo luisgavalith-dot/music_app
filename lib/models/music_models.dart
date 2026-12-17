@@ -87,7 +87,7 @@ class Song {
     List<String>? genres,
     String? streamUrl,
     DateTime? streamUrlExpiresAt,
-    String? releaseDate,
+    DateTime? releaseDate,
     SongType? type,
   }) {
     return Song(

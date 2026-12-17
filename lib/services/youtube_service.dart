@@ -173,7 +173,7 @@ class YouTubeService {
 
     String title = rawTitle;
     String artist = '';
-    String? releaseDate;
+    DateTime? releaseDate;
 
     // 1. Try music metadata APIs (Apple Music → Deezer → MusicBrainz)
     try {
@@ -181,7 +181,9 @@ class YouTubeService {
       if (metadata != null && (metadata.title.isNotEmpty || metadata.artist.isNotEmpty)) {
         title = metadata.title.isNotEmpty ? metadata.title : rawTitle;
         artist = metadata.artist;
-        releaseDate = metadata.releaseDate;
+        releaseDate = metadata.releaseDate != null
+            ? DateTime.tryParse(metadata.releaseDate!)
+            : null;
       }
     } catch (e) {
       rlog('[YouTubeService] music metadata error for "$rawTitle": $e');
