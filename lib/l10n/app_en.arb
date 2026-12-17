@@ -8,6 +8,7 @@
   "homeRecentlyPlayed": "Recently Played",
   "homeTrending": "Trending Music",
   "homeSuggested": "Suggested for You",
+  "homeNoSuggestions": "No suggestions yet",
   "homeNoPlaylists": "No playlists yet. Search for a song to generate one.",
   "searchHint": "Songs, artists, mixes...",
   "searchTabSongs": "Songs",

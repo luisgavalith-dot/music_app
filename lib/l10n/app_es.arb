@@ -8,6 +8,7 @@
   "homeRecentlyPlayed": "Reproducido recientemente",
   "homeTrending": "Música en tendencia",
   "homeSuggested": "Sugerido para ti",
+  "homeNoSuggestions": "Aún no hay sugerencias",
   "homeNoPlaylists": "Sin listas aún. Busca una canción para generar una.",
   "searchHint": "Canciones, artistas, mezclas...",
   "searchTabSongs": "Canciones",

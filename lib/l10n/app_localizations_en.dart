@@ -33,6 +33,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeSuggested => 'Suggested for You';
 
   @override
+  String get homeNoSuggestions => 'No suggestions yet';
+
+  @override
   String get homeNoPlaylists =>
       'No playlists yet. Search for a song to generate one.';
 

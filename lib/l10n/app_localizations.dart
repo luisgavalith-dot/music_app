@@ -146,6 +146,12 @@ abstract class AppLocalizations {
   /// **'Suggested for You'**
   String get homeSuggested;
 
+  /// No description provided for @homeNoSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'No suggestions yet'**
+  String get homeNoSuggestions;
+
   /// No description provided for @homeNoPlaylists.
   ///
   /// In en, this message translates to:

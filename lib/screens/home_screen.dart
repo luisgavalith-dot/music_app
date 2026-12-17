@@ -31,6 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Song> suggestedSongs = [];
   List<Playlist> recentPlaylists = [];
   bool isLoading = true;
+  bool isLoadingSuggestions = true;
 
   @override
   void initState() {
@@ -46,7 +47,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) {
       setState(() {
         if (cached.isNotEmpty) trendingSongs = cached;
-        if (cachedSuggested.isNotEmpty) suggestedSongs = cachedSuggested;
+        if (cachedSuggested.isNotEmpty) {
+          suggestedSongs = cachedSuggested;
+          isLoadingSuggestions = false;
+        }
         recentPlaylists = playlists;
         isLoading = cached.isEmpty;
       });
@@ -60,20 +64,28 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => isLoading = false);
     }
 
-    _loadSuggestions();
+    await _loadSuggestions();
   }
 
   Future<void> _loadSuggestions() async {
+    if (!mounted) return;
+    if (suggestedSongs.isEmpty && !isLoadingSuggestions) {
+      setState(() => isLoadingSuggestions = true);
+    }
     final provider = context.read<MusicPlayerProvider>();
-    final likedSongs = await provider.getMostLikedFromHistory();
-    final seedSongs = likedSongs.isNotEmpty
-        ? likedSongs.take(3).toList()
-        : trendingSongs.take(2).toList();
-    if (seedSongs.isEmpty) return;
-    final suggestions = await _youtubeService.getSuggestionsFromHistory(seedSongs);
-    if (suggestions.isNotEmpty) {
-      await _history.cacheSuggested(suggestions);
-      if (mounted) setState(() => suggestedSongs = suggestions);
+    try {
+      final likedSongs = await provider.getMostLikedFromHistory();
+      final seedSongs = likedSongs.isNotEmpty
+          ? likedSongs.take(3).toList()
+          : trendingSongs.take(2).toList();
+      if (seedSongs.isEmpty) return;
+      final suggestions = await _youtubeService.getSuggestionsFromHistory(seedSongs);
+      if (suggestions.isNotEmpty) {
+        await _history.cacheSuggested(suggestions);
+        if (mounted) setState(() => suggestedSongs = suggestions);
+      }
+    } finally {
+      if (mounted) setState(() => isLoadingSuggestions = false);
     }
   }
 
@@ -210,15 +222,22 @@ class _HomeScreenState extends State<HomeScreen> {
                       ? _buildShimmerHorizontalList()
                       : SongCardList(songs: trendingSongs),
                   
-                  if (suggestedSongs.isNotEmpty || isLoading) ...[
-                    const SizedBox(height: 48),
-                    // 3. SUGGESTED
-                    _buildSectionHeader(l10n.homeSuggested, index: 5),
-                    const SizedBox(height: 20),
-                    isLoading
-                      ? _buildShimmerHorizontalList()
-                      : SongCardList(songs: suggestedSongs),
-                  ],
+                  const SizedBox(height: 48),
+                  // 3. SUGGESTED
+                  _buildSectionHeader(l10n.homeSuggested, index: 5),
+                  const SizedBox(height: 20),
+                  if (isLoading || (suggestedSongs.isEmpty && isLoadingSuggestions))
+                    _buildShimmerHorizontalList()
+                  else if (suggestedSongs.isEmpty)
+                    AnimatedListItem(
+                      index: 6,
+                      child: _buildEmptyState(
+                        Icons.auto_awesome_rounded,
+                        l10n.homeNoSuggestions,
+                      ),
+                    )
+                  else
+                    SongCardList(songs: suggestedSongs),
                   const SizedBox(height: 180), 
                 ]),
               ),
