@@ -219,5 +219,23 @@
   "vibe_nostalgia_90s": "90s",
   "vibe_nostalgia_2000s": "2000s",
   "vibe_nostalgia_personal": "My Era",
-  "vibe_nostalgia_childhood": "Childhood"
+  "vibe_nostalgia_childhood": "Childhood",
+  "libraryDownloadingProgress": "Downloading {completed} of {total}",
+  "@libraryDownloadingProgress": {
+    "placeholders": {
+      "completed": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "libraryDownloadRetry": "Retry failed downloads",
+  "libraryDownloadFailed": "Download failed",
+  "libraryDownloadQueued": "Queued",
+  "libraryDownloadCancel": "Cancel download",
+  "libraryDownloadDelete": "Delete download",
+  "libraryDownloadResume": "Retry download",
+  "autoAddSimilarSongs": "Auto-add similar songs",
+  "queueNowPlaying": "Now playing",
+  "queueRemove": "Remove from queue",
+  "queueRepeatPaused": "Repeat is on — auto-queue is paused",
+  "queueEmpty": "Nothing queued next"
 }

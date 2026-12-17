@@ -13,6 +13,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -60,6 +61,21 @@ android {
             isShrinkResources = false
         }
     }
+
+    packagingOptions {
+        exclude("META-INF/**/kotlin/*.kotlin_builtins")
+    }
+
+    packagingOptions {
+        pickFirst("META-INF/*.kotlin_module")
+    }
+
+}
+
+dependencies {
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+    implementation("com.squareup.okhttp3:okhttp:5.4.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 }
 
 flutter {

@@ -10,6 +10,7 @@ import '../models/vibe.dart';
 import '../services/audio_handler.dart';
 import '../services/play_history_service.dart';
 import '../services/download_service.dart';
+import '../services/queue_continuation_service.dart';
 import '../services/youtube_service.dart' show YouTubeService, YouTubeRateLimitException;
 import '../services/music_server_service.dart';
 import '../services/profile_service.dart';
@@ -60,6 +61,7 @@ abstract class MusicPlayerProvider extends ChangeNotifier {
   Future<void> fetchSuggestions();
   void addSuggestedToQueue(Song song);
   void reorderQueue(int oldIndex, int newIndex);
+  void removeFromQueue(Song song);
   void clearSuggestions();
   Future<List<Song>> getMostLikedFromHistory();
   Future<List<Song>> getRecentSongs();
@@ -84,11 +86,16 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   final DownloadService _downloadService = DownloadService();
   final MusicServerService _serverService = MusicServerService();
   final ProfileService _profileService = ProfileService();
+  late final QueueContinuationService _continuationService = QueueContinuationService(
+    server: _serverService,
+    downloads: _downloadService,
+  );
 
   YouTubeService get youtubeService => _youtubeService;
 
   Timer? _notifyTimer;
   static const _notifyInterval = Duration(milliseconds: 250);
+  static const _autoAddSuggestionsKey = 'auto_add_suggestions';
 
   @override
   void notifyListeners() {
@@ -146,6 +153,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   String? _activeSubCategoryId;
   ({String vibeId, String? subCategoryId})? _lastSavedVibe;
   List<Song> _suggestedSongs = [];
+  Future<void>? _continuationInFlight;
+  int _continuationGeneration = 0;
   UserProfile? _userProfile;
   List<Vibe> _vibes = availableVibes;
   String? _genreRadioLabel;
@@ -236,29 +245,14 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       final savedVibeQueue = await _historyService.loadVibeQueue();
       _userProfile = await _profileService.getProfile();
       _lastSavedVibe = await _historyService.loadVibeState();
+      final prefs = await SharedPreferences.getInstance();
+      _autoAddSuggestions = prefs.getBool(_autoAddSuggestionsKey) ?? true;
       refreshVibes();
 
       _isInitialized = true;
       
       _audioHandler.positionStream.listen((position) {
         if (!_isSwitchingSong && position > Duration.zero) _lastPosition = position;
-        if (_currentSong != null && _autoAddSuggestions) {
-          final duration = totalDuration;
-          final currentQueue = queue;
-          final index = currentIndex;
-          final queueHasMore = index < currentQueue.length - 1;
-          // Only pre-fetch suggestions for single-song play. Real playlists
-          // (length > 1) transition to genre radio instead.
-          final isSingleSong = currentQueue.length == 1;
-          if (duration.inSeconds > 0 &&
-              (duration - position).inSeconds <= 10 &&
-              !_isFetchingSuggestions &&
-              _suggestedSongs.isEmpty &&
-              !queueHasMore &&
-              isSingleSong) {
-            _fetchSuggestionsInBackground();
-          }
-        }
         // Fallback: detect end-of-song via position when completed state is not emitted
         if (!_isSwitchingSong && !_isTransitioning && _currentSong != null) {
           final duration = totalDuration;
@@ -656,6 +650,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     final isCompleted = _audioHandler.playbackState.value.processingState == AudioProcessingState.completed;
     if (_currentSong?.id == song.id && isPlaying && !isCompleted) return;
 
+    // Invalidate any continuation prefetched for the previous track.
+    _continuationGeneration++;
+    _continuationInFlight = null;
+
     final previousSong = _currentSong;
     final previousPosition = currentPosition.inSeconds;
     _lastPosition = Duration.zero;
@@ -666,8 +664,6 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     
     _isTransitioning = true;
     notifyListeners();
-
-    _currentPlayRequestId = song.id;
 
     if (fromQueue) {
       if (_isFastModeActive) {
@@ -705,30 +701,6 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         _isSeeding = false;
         _pendingSeedQueries = [];
         _usedSeedQueries.clear();
-        rlog('[AutoPlaylist] manual pick: "${song.title}" (${song.artist}) '
-            'genres=${song.genres}');
-
-        Future.delayed(const Duration(seconds: 5), () {
-            if (!_isFastModeActive && !_isHandlingStreamFailure && (_currentPlayRequestId == song.id || _currentSong?.id == song.id)) {
-              _youtubeService.generatePlaylist(song, search: searchQuery).then((playlist) {
-              rlog('[AutoPlaylist] server returned ${playlist.length} songs for seed "${song.title}"');
-              if (playlist.isEmpty) return;
-              if (!_isFastModeActive && _currentSong?.id == song.id) {
-                _normalQueue = [song, ...playlist];
-                _normalIndex = 0;
-                _historyService.saveQueue(_normalQueue, _normalIndex);
-                final plName = searchQuery?.isNotEmpty == true ? searchQuery! : '${song.title} Radio';
-                _pendingPlaylistName = plName;
-                _pendingPlaylistSongs = _normalQueue;
-                _pendingPlaylistLikedCount = 0;
-                _updateAudioHandlerQueue();
-                notifyListeners();
-                rlog('[AutoPlaylist] queue populated: $_normalQueue.length songs, '
-                    'name="$plName" — genre radio fires when it finishes');
-              }
-            });
-          }
-        });
       }
       _historyService.saveQueue(_normalQueue, _normalIndex);
     }
@@ -856,6 +828,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
             });
       }
     }
+
+    if (!_isFastModeActive) {
+      unawaited(_maybeStartQueueContinuation());
+    }
   }
 
   @override
@@ -875,6 +851,25 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       if (_normalIndex == oldIndex) _normalIndex = newIndex;
       else if (oldIndex < _normalIndex && newIndex >= _normalIndex) _normalIndex--;
       else if (oldIndex > _normalIndex && newIndex <= _normalIndex) _normalIndex++;
+      _historyService.saveQueue(_normalQueue, _normalIndex);
+    }
+    _updateAudioHandlerQueue();
+    notifyListeners();
+  }
+
+  @override
+  void removeFromQueue(Song song) {
+    if (_isFastModeActive) {
+      final index = _vibeQueue.indexWhere((s) => s.id == song.id);
+      if (index < 0 || index == _vibeIndex) return;
+      _vibeQueue.removeAt(index);
+      if (index < _vibeIndex) _vibeIndex--;
+      _historyService.saveVibeQueue(_vibeQueue, _vibeIndex);
+    } else {
+      final index = _normalQueue.indexWhere((s) => s.id == song.id);
+      if (index < 0 || index == _normalIndex) return;
+      _normalQueue.removeAt(index);
+      if (index < _normalIndex) _normalIndex--;
       _historyService.saveQueue(_normalQueue, _normalIndex);
     }
     _updateAudioHandlerQueue();
@@ -1001,7 +996,6 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   List<Song>? _pendingPlaylistSongs;
   int _pendingPlaylistLikedCount = 0;
   String? _errorMessage;
-  String? _currentPlayRequestId;
   String? _lastCompletedSongId;
 
   void _addToQueue(List<Song> songs, String excludeId) {
@@ -1078,46 +1072,129 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   Future<void> _nextSongAsync() async {
     if (!_isInitialized) return;
     final currentQueue = queue;
-    var index = currentIndex;
+    final index = currentIndex;
 
-    if (_isFastModeActive && _currentSong != null) {
-      _vibePlayedIds.add(_currentSong!.id);
-    }
-    
-    if (_isFastModeActive && _vibeQueue.isNotEmpty) {
-      final song = _pickVibeSong();
-      _vibePlayedIds.add(song.id);
-      playSong(song, fromQueue: true);
+    if (_isFastModeActive) {
+      if (_currentSong != null) _vibePlayedIds.add(_currentSong!.id);
+      if (_vibeQueue.isNotEmpty) {
+        final song = _pickVibeSong();
+        _vibePlayedIds.add(song.id);
+        await playSong(song, fromQueue: true);
+      }
       return;
     }
 
     if (currentQueue.isNotEmpty && index < currentQueue.length - 1) {
-      index++;
-      if (_isFastModeActive) {
-        _vibeIndex = index;
-        _historyService.saveVibeQueue(_vibeQueue, _vibeIndex);
-      } else {
-        _normalIndex = index;
-        _historyService.saveQueue(_normalQueue, _normalIndex);
-      }
-      playSong(currentQueue[index], fromQueue: true);
-    } else if (_suggestedSongs.isNotEmpty && currentQueue.length == 1) {
-      // Only use pre-fetched suggestion when playing a single song (no playlist).
-      // For real playlists (length > 1) go straight to genre radio below.
-      final next = _suggestedSongs.first;
-      _suggestedSongs = [];
-      _normalQueue.add(next);
-      _normalIndex = _normalQueue.length - 1;
+      _normalIndex = index + 1;
       _historyService.saveQueue(_normalQueue, _normalIndex);
-      _updateAudioHandlerQueue();
-      playSong(next, fromQueue: true);
-    } else if (_currentSong != null) {
-      // End of queue: if this was a real playlist (>1 song, not fast mode),
-      // start a genre radio based on the songs just played.
-      if (!_isFastModeActive && currentQueue.length > 1) {
-        _startGenreRadio(currentQueue);
-      } else {
-        _fetchAndPlaySuggestion();
+      await playSong(currentQueue[_normalIndex], fromQueue: true);
+      return;
+    }
+
+    if (currentQueue.isNotEmpty && _isRepeating) {
+      _normalIndex = 0;
+      _historyService.saveQueue(_normalQueue, _normalIndex);
+      await playSong(currentQueue.first, fromQueue: true);
+      return;
+    }
+
+    if (_currentSong == null) return;
+    final songAtEnd = _currentSong!.id;
+    await _maybeStartQueueContinuation();
+    if (_currentSong?.id != songAtEnd) return;
+    if (_normalIndex < _normalQueue.length - 1) {
+      _normalIndex++;
+      _historyService.saveQueue(_normalQueue, _normalIndex);
+      await playSong(_normalQueue[_normalIndex], fromQueue: true);
+    }
+  }
+
+  /// Requests and appends the next batch when the final queue track starts.
+  Future<void> _maybeStartQueueContinuation() async {
+    final inFlight = _continuationInFlight;
+    if (inFlight != null) {
+      await inFlight;
+      return;
+    }
+    if (!QueueContinuationService.shouldSchedule(
+      autoAddSuggestions: _autoAddSuggestions,
+      isRepeating: _isRepeating,
+      isFastMode: _isFastModeActive,
+      hasCurrentSong: _currentSong != null,
+      currentIndex: _normalIndex,
+      queueLength: _normalQueue.length,
+    )) {
+      return;
+    }
+
+    final seed = _currentSong!;
+    final snapshot = List<Song>.of(_normalQueue);
+    final token = ++_continuationGeneration;
+    final future = _fetchQueueContinuation(seed, snapshot, token);
+    _continuationInFlight = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_continuationInFlight, future)) {
+        _continuationInFlight = null;
+      }
+    }
+  }
+
+  Future<void> _fetchQueueContinuation(
+    Song seed,
+    List<Song> snapshot,
+    int token,
+  ) async {
+    QueueContinuationResult result;
+    try {
+      result = await _continuationService.fetchNext(
+        seed: seed,
+        currentQueue: snapshot,
+      );
+    } catch (e) {
+      rlog('[QueueContinuation] failed: $e');
+      return;
+    }
+
+    // The user changed tracks or the queue while the request was in flight.
+    if (!QueueContinuationService.canApply(
+      token: token,
+      currentToken: _continuationGeneration,
+      autoAddSuggestions: _autoAddSuggestions,
+      isRepeating: _isRepeating,
+      isFastMode: _isFastModeActive,
+      snapshot: snapshot,
+      currentQueue: _normalQueue,
+      seedId: seed.id,
+    )) {
+      return;
+    }
+
+    final existing = _normalQueue.map((s) => s.id).toSet();
+    final fresh = result.songs
+        .where((s) => !existing.contains(s.id))
+        .toList(growable: false);
+    if (fresh.isEmpty) return;
+
+    _normalQueue.addAll(fresh);
+    _historyService.saveQueue(_normalQueue, _normalIndex);
+    _updateAudioHandlerQueue();
+    notifyListeners();
+
+    if (_normalIndex + 1 < _normalQueue.length) {
+      final next = _normalQueue[_normalIndex + 1];
+      if (next.audioUrl.isEmpty && !_loadingAudioIds.contains(next.id)) {
+        _loadingAudioIds.add(next.id);
+        _youtubeService
+            .getPlayableAudioPath(next.id, serverId: next.serverId, song: next)
+            .then((url) {
+          if (url.isNotEmpty) next.audioUrl = url;
+          _loadingAudioIds.remove(next.id);
+        }).catchError((e) {
+          _loadingAudioIds.remove(next.id);
+          if (e is YouTubeRateLimitException) _isRateLimited = true;
+        });
       }
     }
   }
@@ -1370,13 +1447,29 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   @override
   void toggleRepeat() {
     _isRepeating = !_isRepeating;
+    if (_isRepeating) {
+      _continuationGeneration++;
+    } else {
+      unawaited(_maybeStartQueueContinuation());
+    }
     notifyListeners();
   }
 
   @override
   void toggleAutoAddSuggestions() {
     _autoAddSuggestions = !_autoAddSuggestions;
+    if (!_autoAddSuggestions) {
+      _continuationGeneration++;
+    } else {
+      unawaited(_maybeStartQueueContinuation());
+    }
+    unawaited(_persistAutoAddSuggestions());
     notifyListeners();
+  }
+
+  Future<void> _persistAutoAddSuggestions() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_autoAddSuggestionsKey, _autoAddSuggestions);
   }
 
   Future<void> _fetchSuggestionsInBackground() async {

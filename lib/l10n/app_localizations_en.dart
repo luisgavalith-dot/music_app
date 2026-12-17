@@ -588,4 +588,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vibe_nostalgia_childhood => 'Childhood';
+
+  @override
+  String libraryDownloadingProgress(int completed, int total) {
+    return 'Downloading $completed of $total';
+  }
+
+  @override
+  String get libraryDownloadRetry => 'Retry failed downloads';
+
+  @override
+  String get libraryDownloadFailed => 'Download failed';
+
+  @override
+  String get libraryDownloadQueued => 'Queued';
+
+  @override
+  String get libraryDownloadCancel => 'Cancel download';
+
+  @override
+  String get libraryDownloadDelete => 'Delete download';
+
+  @override
+  String get libraryDownloadResume => 'Retry download';
+
+  @override
+  String get autoAddSimilarSongs => 'Auto-add similar songs';
+
+  @override
+  String get queueNowPlaying => 'Now playing';
+
+  @override
+  String get queueRemove => 'Remove from queue';
+
+  @override
+  String get queueRepeatPaused => 'Repeat is on — auto-queue is paused';
+
+  @override
+  String get queueEmpty => 'Nothing queued next';
 }

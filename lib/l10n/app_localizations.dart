@@ -1213,6 +1213,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Childhood'**
   String get vibe_nostalgia_childhood;
+
+  /// No description provided for @libraryDownloadingProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {completed} of {total}'**
+  String libraryDownloadingProgress(int completed, int total);
+
+  /// No description provided for @libraryDownloadRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry failed downloads'**
+  String get libraryDownloadRetry;
+
+  /// No description provided for @libraryDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get libraryDownloadFailed;
+
+  /// No description provided for @libraryDownloadQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get libraryDownloadQueued;
+
+  /// No description provided for @libraryDownloadCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel download'**
+  String get libraryDownloadCancel;
+
+  /// No description provided for @libraryDownloadDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete download'**
+  String get libraryDownloadDelete;
+
+  /// No description provided for @libraryDownloadResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry download'**
+  String get libraryDownloadResume;
+
+  /// No description provided for @autoAddSimilarSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-add similar songs'**
+  String get autoAddSimilarSongs;
+
+  /// No description provided for @queueNowPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Now playing'**
+  String get queueNowPlaying;
+
+  /// No description provided for @queueRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from queue'**
+  String get queueRemove;
+
+  /// No description provided for @queueRepeatPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat is on — auto-queue is paused'**
+  String get queueRepeatPaused;
+
+  /// No description provided for @queueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing queued next'**
+  String get queueEmpty;
 }
 
 class _AppLocalizationsDelegate

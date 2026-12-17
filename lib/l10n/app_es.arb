@@ -219,5 +219,17 @@
   "vibe_nostalgia_90s": "Años 90",
   "vibe_nostalgia_2000s": "Años 2000",
   "vibe_nostalgia_personal": "Mi época",
-  "vibe_nostalgia_childhood": "Infancia"
+  "vibe_nostalgia_childhood": "Infancia",
+  "libraryDownloadingProgress": "Descargando {completed} de {total}",
+  "libraryDownloadRetry": "Reintentar descargas fallidas",
+  "libraryDownloadFailed": "Error al descargar",
+  "libraryDownloadQueued": "En cola",
+  "libraryDownloadCancel": "Cancelar descarga",
+  "libraryDownloadDelete": "Eliminar descarga",
+  "libraryDownloadResume": "Reintentar descarga",
+  "autoAddSimilarSongs": "Agregar canciones similares automáticamente",
+  "queueNowPlaying": "Reproduciendo ahora",
+  "queueRemove": "Quitar de la cola",
+  "queueRepeatPaused": "Repetición activada: la cola automática está en pausa",
+  "queueEmpty": "No hay más canciones en cola"
 }

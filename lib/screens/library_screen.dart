@@ -1,4 +1,3 @@
-import "package:music_app/utils/logger.dart";
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/music_models.dart';
 import '../providers/music_player_provider.dart';
+import '../providers/download_manager.dart';
 import '../services/download_service.dart';
 import '../widgets/song_list_tile.dart';
 import '../widgets/animated_list_item.dart';
@@ -22,6 +22,8 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
   final _downloadService = DownloadService();
   late TabController _tabController;
   late AppLocalizations _l10n;
+  DownloadManager? _downloadManager;
+  String _downloadSignature = '';
   
   List<Song> _likedSongs = [];
   List<Song> _downloadedSongs = [];
@@ -56,7 +58,33 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_downloadManager == null) {
+      final manager = context.read<DownloadManager>();
+      _downloadManager = manager;
+      _downloadSignature = manager.tasks
+          .map((t) => '${t.song.id}:${t.status.name}')
+          .join('|');
+      manager.addListener(_onDownloadsChanged);
+    }
+  }
+
+  void _onDownloadsChanged() {
+    if (!mounted) return;
+    final manager = _downloadManager;
+    if (manager == null) return;
+    final signature = manager.tasks
+        .map((t) => '${t.song.id}:${t.status.name}')
+        .join('|');
+    if (signature == _downloadSignature) return;
+    _downloadSignature = signature;
+    _loadAll();
+  }
+
+  @override
   void dispose() {
+    _downloadManager?.removeListener(_onDownloadsChanged);
     _tabController.dispose();
     super.dispose();
   }
@@ -281,6 +309,7 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
     return Column(
       children: [
         _buildTypeFilterChips(),
+        _buildDownloadActivitySection(),
         if (songs.isNotEmpty) ...[
           _buildLibraryStats(songs),
           _buildActionButtons(songs),
@@ -299,6 +328,78 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildDownloadActivitySection() {
+    return Consumer<DownloadManager>(
+      builder: (context, manager, _) {
+        final tasks = manager.tasks
+            .where((t) =>
+                t.status != DownloadStatus.completed &&
+                t.status != DownloadStatus.cancelled)
+            .toList(growable: false);
+        if (tasks.isEmpty) return const SizedBox.shrink();
+        return Column(
+          children: [
+            for (final task in tasks)
+              ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                leading: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: task.status == DownloadStatus.failed
+                      ? const Icon(Icons.error_outline_rounded, color: Colors.redAccent)
+                      : CircularProgressIndicator(
+                          value: task.progress,
+                          strokeWidth: 3,
+                        ),
+                ),
+                title: Text(
+                  task.song.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  task.status == DownloadStatus.failed
+                      ? (task.error ?? _l10n.libraryDownloadFailed)
+                      : task.status == DownloadStatus.queued
+                          ? _l10n.libraryDownloadQueued
+                          : task.progress != null
+                              ? '${(task.progress! * 100).round()}%'
+                              : _l10n.libraryDownloadQueued,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white38, fontSize: 11),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (task.status == DownloadStatus.failed)
+                      IconButton(
+                        tooltip: _l10n.libraryDownloadResume,
+                        icon: const Icon(Icons.refresh_rounded, size: 20),
+                        onPressed: () => manager.retry(task.song.id),
+                      )
+                    else
+                      IconButton(
+                        tooltip: _l10n.libraryDownloadCancel,
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        onPressed: () => manager.cancel(task.song.id),
+                      ),
+                    IconButton(
+                      tooltip: _l10n.libraryDownloadDelete,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      onPressed: () => manager.delete(task.song),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -786,7 +887,7 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => _PlaylistDetailSheet(playlist: playlist, downloadService: _downloadService),
+      builder: (context) => _PlaylistDetailSheet(playlist: playlist),
     );
     _loadAll();
   }
@@ -794,28 +895,13 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
 
 class _PlaylistDetailSheet extends StatefulWidget {
   final Playlist playlist;
-  final DownloadService downloadService;
-  const _PlaylistDetailSheet({required this.playlist, required this.downloadService});
+  const _PlaylistDetailSheet({required this.playlist});
 
   @override
   State<_PlaylistDetailSheet> createState() => _PlaylistDetailSheetState();
 }
 
 class _PlaylistDetailSheetState extends State<_PlaylistDetailSheet> {
-  final Set<String> _downloadingIds = {};
-  int _downloadVersion = 0;
-
-  void _onDownloadingChanged(String songId, bool isDownloading) {
-    setState(() {
-      if (isDownloading) {
-        _downloadingIds.add(songId);
-      } else {
-        _downloadingIds.remove(songId);
-        _downloadVersion++;
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final playlist = widget.playlist;
@@ -891,8 +977,6 @@ class _PlaylistDetailSheetState extends State<_PlaylistDetailSheet> {
                   const SizedBox(width: 12),
                   _DownloadAllButton(
                     playlist: playlist,
-                    downloadService: widget.downloadService,
-                    onDownloadingChanged: _onDownloadingChanged,
                   ),
                   const SizedBox(width: 12),
                   IconButton.filled(
@@ -920,10 +1004,9 @@ class _PlaylistDetailSheetState extends State<_PlaylistDetailSheet> {
                 itemBuilder: (context, i) {
                   final song = playlist.songs[i];
                   return SongListTile(
-                    key: ValueKey('${song.id}_v$_downloadVersion'),
+                    key: ValueKey(song.id),
                     song: song,
                     queue: playlist.songs,
-                    isDownloading: _downloadingIds.contains(song.id),
                   );
                 },
               ),
@@ -935,88 +1018,93 @@ class _PlaylistDetailSheetState extends State<_PlaylistDetailSheet> {
   }
 }
 
-class _DownloadAllButton extends StatefulWidget {
+class _DownloadAllButton extends StatelessWidget {
   final Playlist playlist;
-  final DownloadService downloadService;
-  final void Function(String songId, bool isDownloading) onDownloadingChanged;
-  const _DownloadAllButton({required this.playlist, required this.downloadService, required this.onDownloadingChanged});
-
-  @override
-  State<_DownloadAllButton> createState() => _DownloadAllButtonState();
-}
-
-class _DownloadAllButtonState extends State<_DownloadAllButton> {
-  bool _isDownloading = false;
-  bool _allDownloaded = false;
-  int _completed = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkAllDownloaded();
-  }
-
-  Future<void> _checkAllDownloaded() async {
-    for (final song in widget.playlist.songs) {
-      final existing = await widget.downloadService.getDownloadedPathById(song.id);
-      if (existing == null) return;
-    }
-    if (mounted) setState(() => _allDownloaded = true);
-  }
-
-  Future<void> _downloadAll() async {
-    setState(() { _isDownloading = true; _completed = 0; _allDownloaded = false; });
-    final songs = widget.playlist.songs;
-    for (int i = 0; i < songs.length; i++) {
-      final song = songs[i];
-      widget.onDownloadingChanged(song.id, true);
-      final existing = await widget.downloadService.getDownloadedPathById(song.id);
-      if (existing == null) {
-        final result = await widget.downloadService.downloadSong(song);
-        if (result == null) {
-          rlog('[Library] download failed for ${song.title} (id=${song.id})');
-        }
-      }
-      widget.onDownloadingChanged(song.id, false);
-      if (mounted) setState(() => _completed = i + 1);
-    }
-    if (mounted) {
-      HapticFeedback.heavyImpact();
-      setState(() {
-        _isDownloading = false;
-        _allDownloaded = _completed == songs.length;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.libraryDownloadProgress(_completed, songs.length)),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
+  const _DownloadAllButton({required this.playlist});
 
   @override
   Widget build(BuildContext context) {
+    final downloads = context.watch<DownloadManager>();
+    final l10n = AppLocalizations.of(context)!;
+    final statuses = playlist.songs
+        .map((song) => downloads.statusFor(song.id))
+        .toList(growable: false);
+    final total = playlist.songs.length;
+    final completed =
+        statuses.where((status) => status == DownloadStatus.completed).length;
+    final hasActive = statuses.any((status) =>
+        status == DownloadStatus.queued ||
+        status == DownloadStatus.resolving ||
+        status == DownloadStatus.downloading);
+    final hasFailed = statuses.any((status) => status == DownloadStatus.failed);
+    final allDownloaded = total > 0 && completed == total;
     final primary = Theme.of(context).colorScheme.primary;
-    return IconButton.filled(
-      onPressed: _isDownloading || _allDownloaded ? null : _downloadAll,
-      icon: _isDownloading
-          ? SizedBox(
-              width: 22, height: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 3,
-                color: primary,
-              ),
-            )
-          : Icon(_allDownloaded ? Icons.download_done_rounded : Icons.download_rounded, 
-              size: 24, 
-              color: _allDownloaded ? primary : Colors.white
+
+    VoidCallback? onPressed;
+    Widget icon;
+    String? caption;
+
+    if (hasActive) {
+      icon = SizedBox(
+        width: 22,
+        height: 22,
+        child: CircularProgressIndicator(
+          value: total > 0 ? completed / total : null,
+          strokeWidth: 3,
+          color: primary,
+        ),
+      );
+      caption = l10n.libraryDownloadingProgress(completed, total);
+      onPressed = () async {
+        for (final song in playlist.songs) {
+          final status = downloads.statusFor(song.id);
+          if (status == DownloadStatus.queued ||
+              status == DownloadStatus.resolving ||
+              status == DownloadStatus.downloading) {
+            await downloads.cancel(song.id);
+          }
+        }
+      };
+    } else if (hasFailed) {
+      icon = const Icon(Icons.refresh_rounded, size: 24, color: Colors.white);
+      caption = l10n.libraryDownloadRetry;
+      onPressed = () async {
+        for (final song in playlist.songs) {
+          if (downloads.statusFor(song.id) == DownloadStatus.failed) {
+            await downloads.retry(song.id);
+          }
+        }
+      };
+    } else if (allDownloaded) {
+      icon = Icon(Icons.download_done_rounded, size: 24, color: primary);
+    } else {
+      icon = const Icon(Icons.download_rounded, size: 24, color: Colors.white);
+      onPressed = () => downloads.enqueueAll(playlist.songs);
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton.filled(
+          onPressed: onPressed,
+          icon: icon,
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white.withValues(alpha: 0.08),
+            padding: const EdgeInsets.all(16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-      style: IconButton.styleFrom(
-        backgroundColor: Colors.white.withValues(alpha: 0.08),
-        padding: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      ),
+          ),
+        ),
+        if (caption != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              caption,
+              style: const TextStyle(color: Colors.white54, fontSize: 9),
+            ),
+          ),
+      ],
     );
   }
 }

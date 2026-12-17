@@ -8,14 +8,28 @@ import '../models/vibe.dart';
 import 'api_service.dart';
 import 'music_metadata_service.dart';
 
+class NextSongsResult {
+  final List<Song> songs;
+  final String source;
+
+  const NextSongsResult({
+    this.songs = const [],
+    this.source = 'none',
+  });
+}
+
 class MusicServerService {
-  final ApiService _api = ApiService();
+  final ApiService _api;
   final MusicMetadataService _musicMetadata;
 
   String get baseUrl => ApiService.baseUrl;
 
-  MusicServerService({http.Client? client, MusicMetadataService? musicMetadata})
-      : _musicMetadata = musicMetadata ?? MusicMetadataService();
+  MusicServerService({
+    http.Client? client,
+    MusicMetadataService? musicMetadata,
+    ApiService? api,
+  })  : _api = api ?? ApiService(client: client),
+        _musicMetadata = musicMetadata ?? MusicMetadataService();
 
   Future<MusicSearchResult> searchSongs(String query, {bool force = false}) async {
     try {
@@ -147,6 +161,36 @@ class MusicServerService {
       rlog('[MusicServer] related error: $e');
       return [];
     }
+  }
+
+  /// Server-selected continuation batch for the player's up-next queue.
+  ///
+  /// Unlike the older helper methods this lets failures propagate so the
+  /// caller can distinguish "no more songs" from "the server is unavailable".
+  Future<NextSongsResult> getNextSongs(
+    String videoId, {
+    List<String> excludeIds = const [],
+    int limit = 10,
+    int minDurationSeconds = 60,
+    int maxDurationSeconds = 900,
+    int maxPerArtist = 2,
+  }) async {
+    final data = await _api.post(
+      '/songs/$videoId/next',
+      body: {
+        'excludeIds': excludeIds,
+        'limit': limit,
+        'minDurationSeconds': minDurationSeconds,
+        'maxDurationSeconds': maxDurationSeconds,
+        'maxPerArtist': maxPerArtist,
+      },
+      timeout: const Duration(seconds: 40),
+    );
+    final List songs = data is List ? data : (data['songs'] as List? ?? []);
+    return NextSongsResult(
+      songs: await _mapSongs(songs),
+      source: data is Map ? (data['source']?.toString() ?? 'none') : 'none',
+    );
   }
 
   // ── Vibes ──────────────────────────────────────────────────────────────────

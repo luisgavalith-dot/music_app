@@ -3,6 +3,7 @@ allprojects {
         google()
         mavenCentral()
         maven { url = uri("https://maven.arthenica.com/releases") }
+        maven { url = uri("https://jitpack.io") }
     }
 }
 

@@ -5,8 +5,8 @@ import '../l10n/app_localizations.dart';
 import '../models/music_models.dart';
 import '../providers/music_player_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/download_manager.dart';
 import '../screens/player_screen.dart';
-import '../services/download_service.dart';
 
 class SongListTile extends StatefulWidget {
   final Song song;
@@ -33,9 +33,6 @@ class SongListTile extends StatefulWidget {
 }
 
 class _SongListTileState extends State<SongListTile> with SingleTickerProviderStateMixin {
-  final _downloadService = DownloadService();
-  bool _isDownloading = false;
-  bool _isDownloaded = false;
   bool _isPressed = false;
   late final AnimationController _eqController;
 
@@ -46,31 +43,12 @@ class _SongListTileState extends State<SongListTile> with SingleTickerProviderSt
       vsync: this, 
       duration: const Duration(milliseconds: 600),
     )..repeat(reverse: true);
-    _checkDownloaded();
   }
 
   @override
   void dispose() {
     _eqController.dispose();
     super.dispose();
-  }
-
-  Future<void> _checkDownloaded() async {
-    final path = await _downloadService.getDownloadedPathById(widget.song.id);
-    if (mounted) {
-      setState(() => _isDownloaded = path != null);
-    }
-  }
-
-  Future<void> _download() async {
-    setState(() => _isDownloading = true);
-    final path = await _downloadService.downloadSong(widget.song);
-    if (mounted) {
-      setState(() {
-        _isDownloading = false;
-        _isDownloaded = path != null;
-      });
-    }
   }
 
   @override
@@ -199,19 +177,60 @@ class _SongListTileState extends State<SongListTile> with SingleTickerProviderSt
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (_isDownloading || widget.isDownloading)
+                          if (widget.isDownloading)
                             const SizedBox(
                               width: 20, height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
                           else if (widget.showDownload)
-                            if (_isDownloaded)
-                              Icon(Icons.download_done_rounded, size: 22, color: primaryColor)
-                            else if (context.watch<AuthProvider>().canDownload)
-                              IconButton(
-                                icon: const Icon(Icons.download_rounded, size: 22, color: Colors.white24),
-                                onPressed: _download,
-                              ),
+                            Builder(builder: (context) {
+                              final downloads = context.watch<DownloadManager>();
+                              final status = downloads.statusFor(widget.song.id);
+                              final task = downloads.taskFor(widget.song.id);
+                              if (status == DownloadStatus.queued ||
+                                  status == DownloadStatus.resolving ||
+                                  status == DownloadStatus.downloading) {
+                                return SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    value: status == DownloadStatus.downloading
+                                        ? task?.progress
+                                        : null,
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                );
+                              }
+                              if (status == DownloadStatus.completed) {
+                                return Icon(
+                                  Icons.download_done_rounded,
+                                  size: 22,
+                                  color: primaryColor,
+                                );
+                              }
+                              if (!context.watch<AuthProvider>().canDownload) {
+                                return const SizedBox.shrink();
+                              }
+                              return IconButton(
+                                icon: Icon(
+                                  status == DownloadStatus.failed
+                                      ? Icons.refresh_rounded
+                                      : Icons.download_rounded,
+                                  size: 22,
+                                  color: status == DownloadStatus.failed
+                                      ? Colors.redAccent
+                                      : Colors.white24,
+                                ),
+                                onPressed: () {
+                                  if (status == DownloadStatus.failed) {
+                                    downloads.retry(widget.song.id);
+                                  } else {
+                                    downloads.enqueue(widget.song);
+                                  }
+                                },
+                              );
+                            }),
                           if (widget.onRemove != null)
                             IconButton(
                               icon: const Icon(Icons.more_vert_rounded, size: 22, color: Colors.white24),

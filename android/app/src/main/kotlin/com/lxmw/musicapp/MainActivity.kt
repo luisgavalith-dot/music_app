@@ -9,13 +9,18 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
 import com.pichillilorenzo.flutter_inappwebview_android.InAppWebViewFlutterPlugin
+import com.lxmw.musicapp.audio.AudioResolverException
+import com.lxmw.musicapp.audio.YoutubeAudioResolver
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.Executors
 
 class MainActivity : AudioServiceActivity() {
 
     private var youtubeChannel: MethodChannel? = null
+    private val audioResolver = YoutubeAudioResolver()
+    private val audioResolverExecutor = Executors.newSingleThreadExecutor()
 
     companion object {
         @Volatile private var eventChannel: MethodChannel? = null
@@ -110,6 +115,48 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // === On-device YouTube audio resolver ===
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.lxmw.musicapp/audio_resolver")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "resolveAudioStream") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+
+                val videoId = call.argument<String>("videoId")
+                if (videoId.isNullOrBlank()) {
+                    result.error("INVALID_ARGUMENT", "videoId is required", null)
+                    return@setMethodCallHandler
+                }
+
+                audioResolverExecutor.execute {
+                    try {
+                        val stream = audioResolver.resolve(videoId)
+                        runOnUiThread {
+                            result.success(mapOf(
+                                "url" to stream.url,
+                                "mimeType" to stream.mimeType,
+                                "bitrate" to stream.bitrate,
+                                "itag" to stream.itag,
+                                "expiresAt" to stream.expiresAt,
+                                "audioLanguage" to stream.audioLanguage,
+                                "audioTrackName" to stream.audioTrackName,
+                            ))
+                        }
+                    } catch (e: AudioResolverException) {
+                        runOnUiThread { result.error(e.code, e.message, null) }
+                    } catch (e: Throwable) {
+                        runOnUiThread {
+                            result.error(
+                                "EXTRACTION_FAILED",
+                                e.message ?: "Could not resolve audio stream",
+                                null,
+                            )
+                        }
+                    }
+                }
+            }
     }
 
     // ── Service ───────────────────────────────────────────────────────────
@@ -182,6 +229,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onDestroy() {
         setEventChannel(null)
+        audioResolverExecutor.shutdownNow()
         super.onDestroy()
     }
 }
