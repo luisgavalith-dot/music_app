@@ -1297,6 +1297,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Up Next · Similar Mix'**
   String get queueMixPreview;
+
+  /// No description provided for @queuePlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Previously played'**
+  String get queuePlayed;
 }
 
 class _AppLocalizationsDelegate

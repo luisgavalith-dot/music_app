@@ -239,5 +239,6 @@
   "queueRemove": "Remove from queue",
   "queueRepeatPaused": "Repeat is on — auto-queue is paused",
   "queueEmpty": "Nothing queued next",
-  "queueMixPreview": "Up Next · Similar Mix"
+  "queueMixPreview": "Up Next · Similar Mix",
+  "queuePlayed": "Previously played"
 }

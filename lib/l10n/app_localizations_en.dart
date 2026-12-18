@@ -632,4 +632,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queueMixPreview => 'Up Next · Similar Mix';
+
+  @override
+  String get queuePlayed => 'Previously played';
 }
