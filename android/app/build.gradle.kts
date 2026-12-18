@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.lxmw.musicapp"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36  // okhttp-android 5.4.0 requires API 36; Flutter 3.29 defaults to 35
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
