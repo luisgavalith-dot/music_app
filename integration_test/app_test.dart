@@ -15,7 +15,7 @@ import 'package:music_app/services/youtube_service.dart';
 
 class FakeYoutubeGateway implements YoutubeGateway {
   static Song fakeSong({String id = 'dQw4w9WgXcQ', String title = 'Fake Song', String artist = 'Fake Artist'}) =>
-      Song(id: id, title: title, artist: artist, album: '', imageUrl: 'https://via.placeholder.com/160', audioUrl: 'https://fake.audio/track.mp3', duration: const Duration(seconds: 200));
+      Song(id: id, title: title, artist: artist, album: '', imageUrl: 'https://via.placeholder.com/160', originalName: title, audioUrl: 'https://fake.audio/track.mp3', duration: const Duration(seconds: 200));
 
   @override
   Future<List<Video>> search(String query, {int limit = 5}) async => [];
@@ -56,6 +56,7 @@ class FakeMusicPlayerProvider extends ChangeNotifier implements MusicPlayerProvi
   @override bool get isTransitioning => false;
   @override bool isLoadingAudio(String songId) => false;
   @override void reorderQueue(int oldIndex, int newIndex) {}
+  @override void removeFromQueue(Song song) {}
   @override bool get isPlaying => _playing;
   @override bool get isShuffled => _shuffled;
   @override bool get isRepeating => _repeating;
@@ -71,8 +72,10 @@ class FakeMusicPlayerProvider extends ChangeNotifier implements MusicPlayerProvi
   @override UserProfile? get userProfile => null;
   @override List<Vibe> get vibes => [];
   @override List<Song> get suggestedSongs => [];
+  @override List<Song> get pendingMix => [];
   @override List<Song> get queue => _queue;
   @override int get currentIndex => 0;
+  @override String? get genreRadioLabel => null;
   @override Duration get currentPosition => Duration.zero;
   @override Duration get totalDuration => const Duration(seconds: 200);
   @override Stream<Duration> get positionStream => const Stream.empty();

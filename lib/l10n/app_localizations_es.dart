@@ -33,6 +33,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get homeSuggested => 'Sugerido para ti';
 
   @override
+  String get homeNoSuggestions => 'Aún no hay sugerencias';
+
+  @override
   String get homeNoPlaylists =>
       'Sin listas aún. Busca una canción para generar una.';
 
@@ -591,4 +594,47 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get vibe_nostalgia_childhood => 'Infancia';
+
+  @override
+  String libraryDownloadingProgress(int completed, int total) {
+    return 'Descargando $completed de $total';
+  }
+
+  @override
+  String get libraryDownloadRetry => 'Reintentar descargas fallidas';
+
+  @override
+  String get libraryDownloadFailed => 'Error al descargar';
+
+  @override
+  String get libraryDownloadQueued => 'En cola';
+
+  @override
+  String get libraryDownloadCancel => 'Cancelar descarga';
+
+  @override
+  String get libraryDownloadDelete => 'Eliminar descarga';
+
+  @override
+  String get libraryDownloadResume => 'Reintentar descarga';
+
+  @override
+  String get autoAddSimilarSongs =>
+      'Agregar canciones similares automáticamente';
+
+  @override
+  String get queueNowPlaying => 'Reproduciendo ahora';
+
+  @override
+  String get queueRemove => 'Quitar de la cola';
+
+  @override
+  String get queueRepeatPaused =>
+      'Repetición activada: la cola automática está en pausa';
+
+  @override
+  String get queueEmpty => 'No hay más canciones en cola';
+
+  @override
+  String get queueMixPreview => 'A continuación · Mix parecido';
 }

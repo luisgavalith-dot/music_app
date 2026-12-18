@@ -13,6 +13,7 @@ import 'firebase_options.dart';
 import 'providers/music_player_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
+import 'providers/download_manager.dart';
 import 'screens/home_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/library_screen.dart';
@@ -91,6 +92,15 @@ void main() async {
             final impl = musicPlayer as MusicPlayerProviderImpl;
             impl.setAuthProvider(a);
             return a;
+          },
+        ),
+        ChangeNotifierProxyProvider<AuthProvider, DownloadManager>(
+          create: (_) => DownloadManager()..init(),
+          update: (_, auth, manager) {
+            final m = manager ?? (DownloadManager()..init());
+            m.onSync = (song, downloaded) =>
+                auth.syncDownload(song.serverId, downloaded);
+            return m;
           },
         ),
       ],
