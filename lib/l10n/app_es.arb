@@ -233,5 +233,6 @@
   "queueRemove": "Quitar de la cola",
   "queueRepeatPaused": "Repetición activada: la cola automática está en pausa",
   "queueEmpty": "No hay más canciones en cola",
-  "queueMixPreview": "A continuación · Mix parecido"
+  "queueMixPreview": "A continuación · Mix parecido",
+  "queuePlayed": "Reproducidas antes"
 }

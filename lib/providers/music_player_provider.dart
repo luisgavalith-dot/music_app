@@ -258,8 +258,16 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       
       _audioHandler.positionStream.listen((position) {
         if (!_isSwitchingSong && position > Duration.zero) _lastPosition = position;
-        // Fallback: detect end-of-song via position when completed state is not emitted
-        if (!_isSwitchingSong && !_isTransitioning && _currentSong != null) {
+        // Fallback for just_audio (downloads) only: detect end-of-song via
+        // position when the completed state is not emitted. The YouTube
+        // WebView path reports completion through state 0 (ended); its
+        // position/duration values can briefly be stale right after a video
+        // switch, which used to mark a freshly started song as completed
+        // and skip it.
+        if (!_audioHandler.isUsingWebView &&
+            !_isSwitchingSong &&
+            !_isTransitioning &&
+            _currentSong != null) {
           final duration = totalDuration;
           if (duration.inSeconds > 0 && position.inSeconds >= duration.inSeconds && _currentSong?.id != _lastCompletedSongId) {
             _lastCompletedSongId = _currentSong?.id;
@@ -771,6 +779,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     _lastPosition = Duration.zero;
     _isSwitchingSong = true;
     _currentSong = song;
+    // A new song (including replaying a finished one) must not inherit the
+    // previous completion dedupe id, otherwise its own completion is ignored
+    // and the queue stops advancing after a replay/repeat.
+    _lastCompletedSongId = null;
     _updateDominantColor(song.imageUrl);
     notifyListeners();
     try {

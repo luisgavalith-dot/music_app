@@ -753,6 +753,12 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
               ? 0
               : player.currentIndex.clamp(0, queue.length - 1).toInt();
           final current = player.currentSong;
+          // Keep already played songs visible in the sheet. The queue used to
+          // render only upcoming items, so every previous song seemed to
+          // disappear as the current index moved forward.
+          final played = currentIndex > 0
+              ? queue.sublist(0, currentIndex)
+              : <Song>[];
           final upcoming = currentIndex + 1 < queue.length
               ? queue.sublist(currentIndex + 1)
               : <Song>[];
@@ -769,6 +775,40 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
                     color: Colors.white12,
                     child: const Icon(Icons.music_note, color: Colors.white38),
                   ),
+                ),
+              );
+
+          Widget smallImageFor(Song song) => ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  song.imageUrl,
+                  width: 40,
+                  height: 40,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: Colors.white12,
+                    child: const Icon(Icons.music_note,
+                        color: Colors.white38, size: 20),
+                  ),
+                ),
+              );
+
+          Widget sectionLabel(String label, IconData icon) => Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 16, color: primary),
+                    const SizedBox(width: 8),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: primary,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ],
                 ),
               );
 
@@ -841,119 +881,153 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
                         ],
                       ),
                     ),
-                  if (current != null)
-                    ListTile(
-                      key: const ValueKey('current_queue_item'),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-                      leading: imageFor(current),
-                      title: Text(
-                        current.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: primary, fontWeight: FontWeight.w900, fontSize: 16),
-                      ),
-                      subtitle: Text(
-                        '${l10n.queueNowPlaying} · ${current.artist}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: primary.withValues(alpha: 0.7),
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      trailing: Icon(Icons.equalizer_rounded, color: primary),
-                    ),
-                  const Divider(height: 1, color: Colors.white10),
                   Expanded(
-                    child: upcoming.isEmpty && pendingMix.isEmpty
-                        ? Center(
-                            child: Text(
-                              l10n.queueEmpty,
-                              style: const TextStyle(color: Colors.white38),
+                    child: ReorderableListView.builder(
+                      padding: const EdgeInsets.only(bottom: 40),
+                      buildDefaultDragHandles: false,
+                      itemCount: upcoming.length,
+                      header: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (played.isNotEmpty) ...[
+                            sectionLabel(l10n.queuePlayed, Icons.history_rounded),
+                            for (final s in played)
+                              ListTile(
+                                key: ValueKey('played_${s.id}'),
+                                dense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 2,
+                                ),
+                                leading: smallImageFor(s),
+                                title: Text(
+                                  s.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  s.artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white38,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                trailing: const Icon(
+                                  Icons.replay_rounded,
+                                  size: 18,
+                                  color: Colors.white24,
+                                ),
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  player.playSong(s, fromQueue: true);
+                                  Navigator.pop(ctx);
+                                },
+                              ),
+                          ],
+                          const Divider(height: 1, color: Colors.white10),
+                          if (current != null)
+                            ListTile(
+                              key: const ValueKey('current_queue_item'),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                              leading: imageFor(current),
+                              title: Text(
+                                current.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: primary, fontWeight: FontWeight.w900, fontSize: 16),
+                              ),
+                              subtitle: Text(
+                                '${l10n.queueNowPlaying} · ${current.artist}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: primary.withValues(alpha: 0.7),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              trailing: Icon(Icons.equalizer_rounded, color: primary),
                             ),
-                          )
-                        : ReorderableListView.builder(
-                            padding: const EdgeInsets.only(bottom: 40),
-                            buildDefaultDragHandles: false,
-                            itemCount: upcoming.length,
-                            footer: pendingMix.isEmpty
-                                ? null
-                                : Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                          if (upcoming.isEmpty && pendingMix.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 32),
+                              child: Center(
+                                child: Text(
+                                  l10n.queueEmpty,
+                                  style: const TextStyle(color: Colors.white38),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      footer: pendingMix.isEmpty
+                          ? null
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Divider(height: 1, color: Colors.white10),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+                                  child: Row(
                                     children: [
-                                      const Divider(height: 1, color: Colors.white10),
-                                      Padding(
-                                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.auto_awesome_rounded,
-                                                size: 16, color: primary),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              l10n.queueMixPreview,
-                                              style: TextStyle(
-                                                color: primary,
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 12,
-                                                letterSpacing: 0.6,
-                                              ),
-                                            ),
-                                          ],
+                                      Icon(Icons.auto_awesome_rounded,
+                                          size: 16, color: primary),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        l10n.queueMixPreview,
+                                        style: TextStyle(
+                                          color: primary,
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 12,
+                                          letterSpacing: 0.6,
                                         ),
                                       ),
-                                      for (final s in pendingMix)
-                                        ListTile(
-                                          key: ValueKey('pending_${s.id}'),
-                                          dense: true,
-                                          contentPadding: const EdgeInsets.symmetric(
-                                            horizontal: 24,
-                                            vertical: 2,
-                                          ),
-                                          leading: ClipRRect(
-                                            borderRadius: BorderRadius.circular(8),
-                                            child: Image.network(
-                                              s.imageUrl,
-                                              width: 40,
-                                              height: 40,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => Container(
-                                                color: Colors.white12,
-                                                child: const Icon(
-                                                  Icons.music_note,
-                                                  color: Colors.white38,
-                                                  size: 20,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          title: Text(
-                                            s.title,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: Colors.white70,
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                          subtitle: Text(
-                                            s.artist,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: Colors.white38,
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                          trailing: const Icon(
-                                            Icons.auto_awesome_rounded,
-                                            size: 16,
-                                            color: Colors.white24,
-                                          ),
-                                        ),
                                     ],
                                   ),
+                                ),
+                                for (final s in pendingMix)
+                                  ListTile(
+                                    key: ValueKey('pending_${s.id}'),
+                                    dense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 24,
+                                      vertical: 2,
+                                    ),
+                                    leading: smallImageFor(s),
+                                    title: Text(
+                                      s.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      s.artist,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white38,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    trailing: const Icon(
+                                      Icons.auto_awesome_rounded,
+                                      size: 16,
+                                      color: Colors.white24,
+                                    ),
+                                  ),
+                              ],
+                            ),
                             onReorder: (oldIndex, newIndex) {
                               player.reorderQueue(
                                 currentIndex + 1 + oldIndex,

@@ -126,6 +126,7 @@ class YouTubeWebPlayer {
       'startMs': start?.inMilliseconds ?? 0,
       'autoplay': autoplay,
     });
+    _resetProgress();
     _loadedController.add(videoId);
   }
 
@@ -134,7 +135,17 @@ class YouTubeWebPlayer {
       'videoId': videoId,
       'startMs': start?.inMilliseconds ?? 0,
     });
+    _resetProgress();
     _loadedController.add(videoId);
+  }
+
+  /// Drops the previous video's position/duration until the new video starts
+  /// reporting its own. Without this the stale end position of the previous
+  /// song stays readable right after a switch and can be mistaken for the
+  /// new track's progress (which would mark it completed and skip it).
+  void _resetProgress() {
+    _position = Duration.zero;
+    _duration = Duration.zero;
   }
 
   Future<void> play() async => _sendCommand('play', {});
