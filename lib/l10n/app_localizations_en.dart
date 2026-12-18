@@ -629,4 +629,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queueEmpty => 'Nothing queued next';
+
+  @override
+  String get queueMixPreview => 'Up Next · Similar Mix';
 }

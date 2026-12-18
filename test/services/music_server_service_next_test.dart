@@ -48,6 +48,10 @@ void main() {
       limit: 7,
       maxDurationSeconds: 600,
       maxPerArtist: 3,
+      seedTitle: 'Seed Song',
+      seedArtist: 'Seed Artist',
+      seedGenres: ['pop', 'rock'],
+      seedReleaseYear: 2020,
     );
 
     expect(api.lastPath, '/songs/seed/next');
@@ -55,6 +59,10 @@ void main() {
     expect(api.lastBody?['limit'], 7);
     expect(api.lastBody?['maxDurationSeconds'], 600);
     expect(api.lastBody?['maxPerArtist'], 3);
+    expect(api.lastBody?['seedTitle'], 'Seed Song');
+    expect(api.lastBody?['seedArtist'], 'Seed Artist');
+    expect(api.lastBody?['seedGenres'], ['pop', 'rock']);
+    expect(api.lastBody?['seedReleaseYear'], 2020);
     expect(api.lastTimeout, const Duration(seconds: 40));
     expect(result.source, 'related');
     expect(result.songs.single.id, 'dQw4w9WgXcQ');

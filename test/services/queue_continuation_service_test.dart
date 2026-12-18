@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_app/models/music_models.dart';
 import 'package:music_app/services/download_service.dart';
@@ -11,6 +9,10 @@ class _FakeServer extends MusicServerService {
   Object? error;
   int calls = 0;
   List<String> lastExcludeIds = const [];
+  String? lastSeedTitle;
+  String? lastSeedArtist;
+  List<String>? lastSeedGenres;
+  int? lastSeedReleaseYear;
 
   _FakeServer(this.result);
 
@@ -18,13 +20,21 @@ class _FakeServer extends MusicServerService {
   Future<NextSongsResult> getNextSongs(
     String videoId, {
     List<String> excludeIds = const [],
-    int limit = 10,
+    int limit = 15,
     int minDurationSeconds = 60,
-    int maxDurationSeconds = 900,
+    int maxDurationSeconds = 600,
     int maxPerArtist = 2,
+    String? seedTitle,
+    String? seedArtist,
+    List<String>? seedGenres,
+    int? seedReleaseYear,
   }) async {
     calls++;
     lastExcludeIds = excludeIds;
+    lastSeedTitle = seedTitle;
+    lastSeedArtist = seedArtist;
+    lastSeedGenres = seedGenres;
+    lastSeedReleaseYear = seedReleaseYear;
     if (error != null) throw error!;
     return result;
   }
@@ -49,6 +59,7 @@ Song _song(
   String artist = 'Artist',
   List<String> genres = const [],
   int seconds = 200,
+  int? year,
 }) =>
     Song(
       id: id,
@@ -60,96 +71,149 @@ Song _song(
       audioUrl: '',
       duration: Duration(seconds: seconds),
       genres: genres,
+      releaseDate: year == null ? null : DateTime(year),
     );
 
 void main() {
-  group('QueueContinuationService.filterCandidates', () {
-    test('removes excluded, duplicates, bad durations, and extra artists', () {
-      final queue = [_song('seed', title: 'Seed', artist: 'Seed Artist')];
+  group('QueueContinuationService.buildMix', () {
+    test('filters unrelated, blocked, long, and duplicate candidates and ranks by similarity', () {
+      final seed = _song(
+        'seed',
+        title: 'Seed Song',
+        artist: 'Seed Artist',
+        genres: ['pop'],
+        year: 2020,
+      );
       final candidates = [
-        _song('seed', title: 'Seed'),
-        _song('a1', title: 'One', artist: 'A'),
-        _song('a2', title: 'One', artist: 'A'),
-        _song('short', title: 'Short', artist: 'C', seconds: 30),
-        _song('long', title: 'Long', artist: 'D', seconds: 1000),
-        _song('b1', title: 'B1', artist: 'B'),
-        _song('b2', title: 'B2', artist: 'B'),
-        _song('b3', title: 'B3', artist: 'B'),
-        _song('c1', title: 'C1', artist: 'C'),
-        _song('e1', title: 'E1', artist: 'E'),
+        seed,
+        _song('wrong', title: 'Metal Track', artist: 'Other', genres: ['metal']),
+        _song('same-artist', title: 'Another Track', artist: 'Seed Artist'),
+        _song('same-genre', title: 'Different', artist: 'Other', genres: ['pop']),
+        _song('blocked-live', title: 'Seed Song Live', artist: 'Seed Artist'),
+        _song('long', title: 'Long Pop', artist: 'Other', genres: ['pop'], seconds: 700),
+        _song('short', title: 'Short Pop', artist: 'Other', genres: ['pop'], seconds: 30),
+        _song('close-year', title: 'Another Title', artist: 'Other', genres: ['pop'], year: 2021),
+        _song('duplicate-title', title: 'Different', artist: 'Other 2', genres: ['pop']),
       ];
 
-      final result = QueueContinuationService.filterCandidates(
+      final result = QueueContinuationService.buildMix(
         candidates,
-        currentQueue: queue,
-        limit: 4,
+        seed: seed,
+        currentQueue: [seed],
+        limit: 3,
       );
 
-      expect(result.map((s) => s.id), ['a1', 'b1', 'b2', 'c1']);
+      expect(result.map((s) => s.id), ['same-artist', 'close-year', 'same-genre']);
+    });
+
+    test('caps each artist at two songs', () {
+      final seed = _song('seed', artist: 'Seed', genres: ['rock']);
+      final result = QueueContinuationService.buildMix(
+        [
+          _song('a1', title: 'One', artist: 'Rock Band', genres: ['rock']),
+          _song('a2', title: 'Two', artist: 'Rock Band', genres: ['rock']),
+          _song('a3', title: 'Three', artist: 'Rock Band', genres: ['rock']),
+          _song('b1', title: 'Other', artist: 'Other Band', genres: ['rock']),
+        ],
+        seed: seed,
+        currentQueue: [seed],
+      );
+
+      expect(result.where((s) => s.artist == 'Rock Band').length, 2);
+      expect(result.map((s) => s.id), contains('b1'));
     });
   });
 
   group('QueueContinuationService.fetchNext', () {
-    test('uses the server batch and passes the current queue as exclusions',
-        () async {
-      final queue = [_song('seed', title: 'Seed')];
+    test('online uses only the server and passes seed metadata', () async {
+      final seed = _song('seed', title: 'Seed', artist: 'A', genres: ['pop'], year: 2020);
+      final queue = [seed];
       final server = _FakeServer(NextSongsResult(
         source: 'related',
-        songs: [_song('n1', title: 'Next 1', artist: 'X')],
+        songs: [
+          _song('n1', title: 'Next 1', artist: 'A'),
+          _song('unrelated', title: 'No', artist: 'Z', genres: ['metal']),
+        ],
       ));
-      final downloads = _FakeDownloads([]);
-      final service = QueueContinuationService(
-        server: server,
-        downloads: downloads,
-        random: Random(1),
-      );
-
-      final result =
-          await service.fetchNext(seed: queue.first, currentQueue: queue);
-
-      expect(result.source, 'server:related');
-      expect(result.songs.map((s) => s.id), ['n1']);
-      expect(server.lastExcludeIds, ['seed']);
-      expect(downloads.calls, 0);
-    });
-
-    test('falls back to downloaded artist/genre matches on server failure',
-        () async {
-      final queue = [
-        _song('seed', title: 'Seed', artist: 'A', genres: ['pop']),
-      ];
-      final server = _FakeServer(const NextSongsResult())
-        ..error = Exception('down');
       final downloads = _FakeDownloads([
-        _song('download1', title: 'Match1', artist: 'A'),
-        _song('download2', title: 'Match2', artist: 'Other', genres: ['Pop']),
-        _song('unrelated', title: 'No', artist: 'Z', genres: ['metal']),
-        _song('seed', title: 'Seed', artist: 'A'),
+        _song('downloaded', title: 'Downloaded', artist: 'A'),
       ]);
       final service = QueueContinuationService(
         server: server,
         downloads: downloads,
-        random: Random(1),
       );
 
-      final result =
-          await service.fetchNext(seed: queue.first, currentQueue: queue);
+      final result = await service.fetchNext(
+        seed: seed,
+        currentQueue: queue,
+        isOnline: true,
+      );
 
-      expect(result.source, 'offline');
-      expect(result.songs.map((s) => s.id).toSet(), {'download1', 'download2'});
-      expect(downloads.calls, 1);
+      expect(result.source, 'server:related');
+      expect(result.songs.map((s) => s.id), ['n1']);
+      expect(server.lastExcludeIds, ['seed']);
+      expect(server.lastSeedTitle, 'Seed');
+      expect(server.lastSeedArtist, 'A');
+      expect(server.lastSeedGenres, ['pop']);
+      expect(server.lastSeedReleaseYear, 2020);
+      expect(downloads.calls, 0);
     });
 
-    test('returns source none when server and offline sources are empty',
-        () async {
-      final queue = [_song('seed', title: 'Seed', artist: 'A')];
+    test('online failure returns empty and never falls back to downloads', () async {
+      final seed = _song('seed', artist: 'A', genres: ['pop']);
+      final server = _FakeServer(const NextSongsResult())..error = Exception('down');
+      final downloads = _FakeDownloads([
+        _song('downloaded', title: 'Downloaded', artist: 'A'),
+      ]);
+      final service = QueueContinuationService(server: server, downloads: downloads);
+
+      final result = await service.fetchNext(
+        seed: seed,
+        currentQueue: [seed],
+        isOnline: true,
+      );
+
+      expect(result.songs, isEmpty);
+      expect(result.source, 'online-error');
+      expect(downloads.calls, 0);
+    });
+
+    test('offline never calls the server and only uses seed artist/genre', () async {
+      final oldMetal = _song('old-metal', artist: 'Old', genres: ['metal']);
+      final seed = _song('seed', artist: 'A', genres: ['pop']);
+      final server = _FakeServer(const NextSongsResult());
+      final downloads = _FakeDownloads([
+        _song('download-artist', title: 'Artist match', artist: 'A'),
+        _song('download-genre', title: 'Genre match', artist: 'Other', genres: ['Pop']),
+        _song('wrong', title: 'Wrong', artist: 'Other', genres: ['metal']),
+        _song('seed', title: 'Seed', artist: 'A'),
+      ]);
+      final service = QueueContinuationService(server: server, downloads: downloads);
+
+      final result = await service.fetchNext(
+        seed: seed,
+        currentQueue: [oldMetal, seed],
+        isOnline: false,
+      );
+
+      expect(result.source, 'offline');
+      expect(result.songs.map((s) => s.id).toSet(), {'download-artist', 'download-genre'});
+      expect(result.songs.any((s) => s.id == 'wrong'), isFalse);
+      expect(server.calls, 0);
+    });
+
+    test('returns none when both sources are unavailable/empty', () async {
+      final seed = _song('seed', artist: 'A');
       final service = QueueContinuationService(
         server: _FakeServer(const NextSongsResult()),
         downloads: _FakeDownloads([]),
       );
 
-      final result =
-          await service.fetchNext(seed: queue.first, currentQueue: queue);
+      final result = await service.fetchNext(
+        seed: seed,
+        currentQueue: [seed],
+        isOnline: false,
+      );
 
       expect(result.source, 'none');
       expect(result.songs, isEmpty);

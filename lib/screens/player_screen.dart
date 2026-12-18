@@ -756,6 +756,7 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
           final upcoming = currentIndex + 1 < queue.length
               ? queue.sublist(currentIndex + 1)
               : <Song>[];
+          final pendingMix = player.pendingMix;
 
           Widget imageFor(Song song) => ClipRRect(
                 borderRadius: BorderRadius.circular(12),
@@ -865,7 +866,7 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
                     ),
                   const Divider(height: 1, color: Colors.white10),
                   Expanded(
-                    child: upcoming.isEmpty
+                    child: upcoming.isEmpty && pendingMix.isEmpty
                         ? Center(
                             child: Text(
                               l10n.queueEmpty,
@@ -876,6 +877,83 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
                             padding: const EdgeInsets.only(bottom: 40),
                             buildDefaultDragHandles: false,
                             itemCount: upcoming.length,
+                            footer: pendingMix.isEmpty
+                                ? null
+                                : Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Divider(height: 1, color: Colors.white10),
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.auto_awesome_rounded,
+                                                size: 16, color: primary),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              l10n.queueMixPreview,
+                                              style: TextStyle(
+                                                color: primary,
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 12,
+                                                letterSpacing: 0.6,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      for (final s in pendingMix)
+                                        ListTile(
+                                          key: ValueKey('pending_${s.id}'),
+                                          dense: true,
+                                          contentPadding: const EdgeInsets.symmetric(
+                                            horizontal: 24,
+                                            vertical: 2,
+                                          ),
+                                          leading: ClipRRect(
+                                            borderRadius: BorderRadius.circular(8),
+                                            child: Image.network(
+                                              s.imageUrl,
+                                              width: 40,
+                                              height: 40,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) => Container(
+                                                color: Colors.white12,
+                                                child: const Icon(
+                                                  Icons.music_note,
+                                                  color: Colors.white38,
+                                                  size: 20,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          title: Text(
+                                            s.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white70,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                          subtitle: Text(
+                                            s.artist,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white38,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                          trailing: const Icon(
+                                            Icons.auto_awesome_rounded,
+                                            size: 16,
+                                            color: Colors.white24,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                             onReorder: (oldIndex, newIndex) {
                               player.reorderQueue(
                                 currentIndex + 1 + oldIndex,

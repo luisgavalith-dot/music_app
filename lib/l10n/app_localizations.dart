@@ -1291,6 +1291,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing queued next'**
   String get queueEmpty;
+
+  /// No description provided for @queueMixPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Up Next · Similar Mix'**
+  String get queueMixPreview;
 }
 
 class _AppLocalizationsDelegate

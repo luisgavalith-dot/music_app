@@ -397,3 +397,26 @@ Verification details:
 - Server: `npm test -- --runInBand` — 136 passed, 5 skipped, 1 suite skipped.
 - Emulator smoke (Android 16 / API 36): `resolveAudioStream` returned a direct
   audio URL, and a real download completed, validated, and was deleted.
+
+---
+
+## Revision 2 — OfflineTune-style SimilarMix queue (implemented)
+
+This supersedes the continuation behavior described in T1.6, T1.7 and T1.11.
+The behavior was checked against the decompiled OfflineTune 4.5.5 APK.
+
+- [x] Server accepts seed title, artist, genres and release year with `/songs/:videoId/next`.
+- [x] Server filters unrelated candidates, long videos, variants (live/cover/remix/etc.), duplicates, and caps two songs per artist.
+- [x] Server scores candidates by same artist, exact/compatible genre family, title-token similarity, and release-year proximity.
+- [x] Client has strict online and offline batch paths; online never falls back to downloads and offline never calls the server.
+- [x] Offline candidates are matched only against the seed artist or compatible genre.
+- [x] Client applies the same SimilarMix filtering/scoring and returns up to 15 songs.
+- [x] Player stores the batch as a persisted pending mix buffer instead of appending it all to the queue.
+- [x] Queue sheet shows the whole pending mix under “Up Next · Similar Mix”.
+- [x] At track end exactly one pending song is promoted into the queue and played.
+- [x] A new batch is built only after the pending buffer is empty, using the newest current song as the new seed.
+- [x] Manually queued songs still take priority over the pending mix.
+- [x] Turning auto-queue off clears the pending mix; a new manual play clears it too.
+- [x] Flutter service tests: 96 passed.
+- [x] Server build/tests: 137 passed, 5 skipped, 1 suite skipped.
+- [x] Flutter analyze: no errors; debug APK built successfully.

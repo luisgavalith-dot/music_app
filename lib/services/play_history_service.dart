@@ -8,6 +8,7 @@ class PlayHistoryService {
   static const _songsKey = 'known_songs';
   static const _queueKey = 'saved_queue';
   static const _queueIndexKey = 'saved_queue_index';
+  static const _pendingMixKey = 'saved_pending_mix';
   static const _searchHistoryKey = 'search_history';
   static const _vibeStateKey = 'saved_vibe_state';
   static const _vibeQueueKey = 'saved_vibe_queue';
@@ -18,8 +19,11 @@ class PlayHistoryService {
   Map<String, dynamic> _songToMap(Song song) => {
     'id': song.id, 'serverId': song.serverId, 'title': song.title, 'artist': song.artist,
     'album': song.album, 'imageUrl': song.imageUrl,
-    'audioUrl': '', 'duration': song.duration.inSeconds,
+    'audioUrl': '', 'originalName': song.originalName,
+    'duration': song.duration.inSeconds,
     'genres': song.genres, 'type': song.type.name,
+    if (song.releaseDate != null)
+      'releaseDate': song.releaseDate!.toIso8601String(),
   };
 
   Future<Map<String, Map<String, dynamic>>> _loadHistory() async {
@@ -266,6 +270,27 @@ class PlayHistoryService {
     final list = (jsonDecode(raw) as List).map((e) => Song.fromJson(e)).toList();
     if (list.isEmpty) return null;
     return (queue: list, currentIndex: index.clamp(0, list.length - 1));
+  }
+
+  Future<void> savePendingMix(List<Song> songs) async {
+    final p = await _prefs;
+    if (songs.isEmpty) {
+      await p.remove(_pendingMixKey);
+      return;
+    }
+    await p.setString(_pendingMixKey, jsonEncode(songs.map(_songToMap).toList()));
+  }
+
+  Future<List<Song>> loadPendingMix() async {
+    final p = await _prefs;
+    final raw = p.getString(_pendingMixKey);
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List).map((e) => Song.fromJson(e)).toList();
+    } catch (_) {
+      await p.remove(_pendingMixKey);
+      return [];
+    }
   }
 
   Future<void> saveVibeQueue(List<Song> queue, int currentIndex) async {

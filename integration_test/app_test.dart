@@ -72,6 +72,7 @@ class FakeMusicPlayerProvider extends ChangeNotifier implements MusicPlayerProvi
   @override UserProfile? get userProfile => null;
   @override List<Vibe> get vibes => [];
   @override List<Song> get suggestedSongs => [];
+  @override List<Song> get pendingMix => [];
   @override List<Song> get queue => _queue;
   @override int get currentIndex => 0;
   @override String? get genreRadioLabel => null;

@@ -170,10 +170,14 @@ class MusicServerService {
   Future<NextSongsResult> getNextSongs(
     String videoId, {
     List<String> excludeIds = const [],
-    int limit = 10,
+    int limit = 15,
     int minDurationSeconds = 60,
-    int maxDurationSeconds = 900,
+    int maxDurationSeconds = 600,
     int maxPerArtist = 2,
+    String? seedTitle,
+    String? seedArtist,
+    List<String>? seedGenres,
+    int? seedReleaseYear,
   }) async {
     final data = await _api.post(
       '/songs/$videoId/next',
@@ -183,6 +187,10 @@ class MusicServerService {
         'minDurationSeconds': minDurationSeconds,
         'maxDurationSeconds': maxDurationSeconds,
         'maxPerArtist': maxPerArtist,
+        if (seedTitle != null) 'seedTitle': seedTitle,
+        if (seedArtist != null) 'seedArtist': seedArtist,
+        if (seedGenres != null) 'seedGenres': seedGenres,
+        if (seedReleaseYear != null) 'seedReleaseYear': seedReleaseYear,
       },
       timeout: const Duration(seconds: 40),
     );

@@ -34,6 +34,7 @@ abstract class MusicPlayerProvider extends ChangeNotifier {
   String? get activeSubCategoryId;
   ({String vibeId, String? subCategoryId})? get lastSavedVibe;
   List<Song> get suggestedSongs;
+  List<Song> get pendingMix;
   Color? get dominantColor;
   UserProfile? get userProfile;
   List<Vibe> get vibes;
@@ -153,6 +154,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   String? _activeSubCategoryId;
   ({String vibeId, String? subCategoryId})? _lastSavedVibe;
   List<Song> _suggestedSongs = [];
+  final List<Song> _pendingMix = [];
   Future<void>? _continuationInFlight;
   int _continuationGeneration = 0;
   UserProfile? _userProfile;
@@ -188,6 +190,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   ({String vibeId, String? subCategoryId})? get lastSavedVibe => _lastSavedVibe;
   @override
   List<Song> get suggestedSongs => _suggestedSongs;
+  @override
+  List<Song> get pendingMix => List.unmodifiable(_pendingMix);
   @override
   UserProfile? get userProfile => _userProfile;
   @override
@@ -243,6 +247,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
 
       final savedNormal = await _historyService.loadQueue();
       final savedVibeQueue = await _historyService.loadVibeQueue();
+      final savedPendingMix = await _historyService.loadPendingMix();
       _userProfile = await _profileService.getProfile();
       _lastSavedVibe = await _historyService.loadVibeState();
       final prefs = await SharedPreferences.getInstance();
@@ -342,6 +347,11 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       if (savedVibeQueue != null) {
         _vibeQueue = savedVibeQueue.queue;
         _vibeIndex = savedVibeQueue.currentIndex;
+      }
+      if (savedPendingMix.isNotEmpty &&
+          _normalQueue.isNotEmpty &&
+          _autoAddSuggestions) {
+        _pendingMix.addAll(savedPendingMix);
       }
 
       if (_pendingSong != null) {
@@ -653,6 +663,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     // Invalidate any continuation prefetched for the previous track.
     _continuationGeneration++;
     _continuationInFlight = null;
+    if (!fromQueue && _pendingMix.isNotEmpty) {
+      _pendingMix.clear();
+      unawaited(_historyService.savePendingMix(_pendingMix));
+    }
 
     final previousSong = _currentSong;
     final previousPosition = currentPosition.inSeconds;
@@ -813,20 +827,9 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     final currentQueue = this.queue;
     final index = currentIndex;
     if (index < currentQueue.length - 1) {
-      final next = currentQueue[index + 1];
-      if (next.audioUrl.isEmpty && !_loadingAudioIds.contains(next.id)) {
-        _loadingAudioIds.add(next.id);
-        _youtubeService.getPlayableAudioPath(next.id, serverId: next.serverId, song: next)
-            .then((url) {
-              if (url.isNotEmpty) next.audioUrl = url;
-              _loadingAudioIds.remove(next.id);
-            }).catchError((e) {
-              _loadingAudioIds.remove(next.id);
-              if (e is YouTubeRateLimitException) {
-                _isRateLimited = true;
-              }
-            });
-      }
+      _prefetchAudio(currentQueue[index + 1]);
+    } else if (_pendingMix.isNotEmpty) {
+      _prefetchAudio(_pendingMix.first);
     }
 
     if (!_isFastModeActive) {
@@ -1106,11 +1109,17 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       _normalIndex++;
       _historyService.saveQueue(_normalQueue, _normalIndex);
       await playSong(_normalQueue[_normalIndex], fromQueue: true);
+      return;
+    }
+    if (_autoAddSuggestions && _pendingMix.isNotEmpty) {
+      await _playNextFromPendingMix();
     }
   }
 
-  /// Requests and appends the next batch when the final queue track starts.
+  /// Requests the next SimilarMix batch when the final queue track starts.
+  /// The batch stays in a pending buffer and is consumed one song at a time.
   Future<void> _maybeStartQueueContinuation() async {
+    if (_pendingMix.isNotEmpty) return;
     final inFlight = _continuationInFlight;
     if (inFlight != null) {
       await inFlight;
@@ -1146,11 +1155,14 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     List<Song> snapshot,
     int token,
   ) async {
+    final connectivity = await Connectivity().checkConnectivity();
+    final isOnline = connectivity.any((c) => c != ConnectivityResult.none);
     QueueContinuationResult result;
     try {
       result = await _continuationService.fetchNext(
         seed: seed,
         currentQueue: snapshot,
+        isOnline: isOnline,
       );
     } catch (e) {
       rlog('[QueueContinuation] failed: $e');
@@ -1171,31 +1183,51 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       return;
     }
 
+    if (_pendingMix.isNotEmpty) return;
     final existing = _normalQueue.map((s) => s.id).toSet();
     final fresh = result.songs
         .where((s) => !existing.contains(s.id))
         .toList(growable: false);
     if (fresh.isEmpty) return;
 
-    _normalQueue.addAll(fresh);
+    _pendingMix.addAll(fresh);
+    await _historyService.savePendingMix(_pendingMix);
+    notifyListeners();
+    _prefetchAudio(_pendingMix.first);
+  }
+
+  Future<void> _playNextFromPendingMix() async {
+    while (_pendingMix.isNotEmpty &&
+        _normalQueue.any((song) => song.id == _pendingMix.first.id)) {
+      _pendingMix.removeAt(0);
+    }
+    if (_pendingMix.isEmpty) {
+      await _historyService.savePendingMix(_pendingMix);
+      return;
+    }
+
+    final next = _pendingMix.removeAt(0);
+    _normalQueue.add(next);
+    _normalIndex = _normalQueue.length - 1;
     _historyService.saveQueue(_normalQueue, _normalIndex);
+    await _historyService.savePendingMix(_pendingMix);
     _updateAudioHandlerQueue();
     notifyListeners();
+    await playSong(next, fromQueue: true);
+  }
 
-    if (_normalIndex + 1 < _normalQueue.length) {
-      final next = _normalQueue[_normalIndex + 1];
-      if (next.audioUrl.isEmpty && !_loadingAudioIds.contains(next.id)) {
-        _loadingAudioIds.add(next.id);
-        _youtubeService
-            .getPlayableAudioPath(next.id, serverId: next.serverId, song: next)
-            .then((url) {
-          if (url.isNotEmpty) next.audioUrl = url;
-          _loadingAudioIds.remove(next.id);
-        }).catchError((e) {
-          _loadingAudioIds.remove(next.id);
-          if (e is YouTubeRateLimitException) _isRateLimited = true;
-        });
-      }
+  void _prefetchAudio(Song next) {
+    if (next.audioUrl.isEmpty && !_loadingAudioIds.contains(next.id)) {
+      _loadingAudioIds.add(next.id);
+      _youtubeService
+          .getPlayableAudioPath(next.id, serverId: next.serverId, song: next)
+          .then((url) {
+        if (url.isNotEmpty) next.audioUrl = url;
+        _loadingAudioIds.remove(next.id);
+      }).catchError((e) {
+        _loadingAudioIds.remove(next.id);
+        if (e is YouTubeRateLimitException) _isRateLimited = true;
+      });
     }
   }
 
@@ -1449,7 +1481,9 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     _isRepeating = !_isRepeating;
     if (_isRepeating) {
       _continuationGeneration++;
+      _continuationInFlight = null;
     } else {
+      _continuationInFlight = null;
       unawaited(_maybeStartQueueContinuation());
     }
     notifyListeners();
@@ -1460,7 +1494,11 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     _autoAddSuggestions = !_autoAddSuggestions;
     if (!_autoAddSuggestions) {
       _continuationGeneration++;
+      _continuationInFlight = null;
+      _pendingMix.clear();
+      unawaited(_historyService.savePendingMix(_pendingMix));
     } else {
+      _continuationInFlight = null;
       unawaited(_maybeStartQueueContinuation());
     }
     unawaited(_persistAutoAddSuggestions());
@@ -1569,6 +1607,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       } else {
         _normalQueue.add(song);
         _historyService.saveQueue(_normalQueue, _normalIndex);
+      }
+      if (_pendingMix.any((pending) => pending.id == song.id)) {
+        _pendingMix.removeWhere((pending) => pending.id == song.id);
+        unawaited(_historyService.savePendingMix(_pendingMix));
       }
       _updateAudioHandlerQueue();
       notifyListeners();

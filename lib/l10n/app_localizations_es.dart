@@ -634,4 +634,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get queueEmpty => 'No hay más canciones en cola';
+
+  @override
+  String get queueMixPreview => 'A continuación · Mix parecido';
 }
