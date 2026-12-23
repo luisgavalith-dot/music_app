@@ -128,6 +128,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
 
   Timer? _positionSaveTimer;
   Timer? _stallTimer;
+  StreamSubscription<Duration>? _positionSub;
+  StreamSubscription<Duration?>? _durationSub;
+  StreamSubscription<PlaybackState>? _playbackStateSub;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   bool _isRecoveringFromStall = false;
   Duration _lastRestoredPosition = Duration.zero;
   Duration _lastPosition = Duration.zero;
@@ -163,6 +167,23 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
 
   Song? _pendingSong;
   List<Song>? _pendingQueue;
+
+  /// Songs whose audio URL is known but not yet cached. Flushed (cached in
+  /// the background) when the next song starts, replacing the old
+  /// Future.delayed(duration + 5s) scheduling that never fired if the app
+  /// was killed first.
+  final Map<String, String> _backgroundCacheCandidates = {};
+
+  void _flushBackgroundCache() {
+    if (_backgroundCacheCandidates.isEmpty) return;
+    final entries = Map.of(_backgroundCacheCandidates);
+    _backgroundCacheCandidates.clear();
+    entries.forEach((songId, url) {
+      if (songId != _currentSong?.id) {
+        _youtubeService.cacheAudioInBackground(songId, url);
+      }
+    });
+  }
 
   @override
   String? get errorMessage => _errorMessage;
@@ -256,7 +277,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
 
       _isInitialized = true;
       
-      _audioHandler.positionStream.listen((position) {
+      _positionSub = _audioHandler.positionStream.listen((position) {
         if (!_isSwitchingSong && position > Duration.zero) _lastPosition = position;
         // Fallback for just_audio (downloads) only: detect end-of-song via
         // position when the completed state is not emitted. The YouTube
@@ -269,7 +290,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
             !_isTransitioning &&
             _currentSong != null) {
           final duration = totalDuration;
-          if (duration.inSeconds > 0 && position.inSeconds >= duration.inSeconds && _currentSong?.id != _lastCompletedSongId) {
+          // Truncated-int comparison: position 4:59.9 vs duration 5:00 both
+          // truncate to 300, so a song could be marked complete up to a full
+          // second early. Require the position to actually reach the duration.
+          if (duration > Duration.zero && position >= duration && _currentSong?.id != _lastCompletedSongId) {
             _lastCompletedSongId = _currentSong?.id;
             _historyService.recordPlay(_currentSong!, position.inSeconds);
             Future.delayed(const Duration(milliseconds: 500), () {
@@ -279,7 +303,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         }
       });
 
-      _audioHandler.durationStream.listen((duration) {
+      _durationSub = _audioHandler.durationStream.listen((duration) {
         if (duration != null && duration > Duration.zero && _currentSong != null) {
           final current = _audioHandler.mediaItem.value;
           if (current != null && (current.duration == null || current.duration == Duration.zero)) {
@@ -293,7 +317,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         }
       });
 
-      _audioHandler.playbackState.listen((state) {
+      _playbackStateSub = _audioHandler.playbackState.listen((state) {
         if (state.processingState == AudioProcessingState.completed && !_isSwitchingSong && !_isTransitioning) {
           final completedSongId = _currentSong?.id;
           if (completedSongId == _lastCompletedSongId) return;
@@ -312,6 +336,9 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
             _markPendingPlaylistLiked(_currentSong!, _lastPosition.inSeconds);
             Future.delayed(const Duration(milliseconds: 300), () {
               if (_currentSong?.id != completedSongId) return;
+              // The song may have been replayed/seeked within the delay —
+              // only advance if it is still in a completed state.
+              if (_audioHandler.playbackState.value.processingState != AudioProcessingState.completed) return;
               if (_isRateLimited) {
                 _isRateLimited = false;
                 _onRateLimit?.call();
@@ -378,7 +405,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       
       _updateAudioHandlerQueue();
       notifyListeners();
-      Connectivity().onConnectivityChanged.listen(_onConnectivityChanged);
+      _connectivitySub = Connectivity().onConnectivityChanged.listen(_onConnectivityChanged);
     } catch (e, st) {
       rlog('[MusicPlayerProvider] _init ERROR: $e\n$st');
     }
@@ -565,6 +592,11 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     if (_consecutiveFailures > 3) {
       _consecutiveFailures = 0;
       _isHandlingStreamFailure = false;
+      // Surface the give-up instead of failing silently: the user sees why
+      // playback stopped and can retry manually.
+      _errorMessage = 'Playback stopped — several songs failed to load. Check your connection and try again.';
+      _audioHandler.pause();
+      _notifyNow();
       return;
     }
 
@@ -675,6 +707,9 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       _pendingMix.clear();
       unawaited(_historyService.savePendingMix(_pendingMix));
     }
+
+    // The previous song is no longer the active one — safe to cache now.
+    _flushBackgroundCache();
 
     final previousSong = _currentSong;
     final previousPosition = currentPosition.inSeconds;
@@ -835,14 +870,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     notifyListeners();
 
     if (!audioUrl.startsWith('/') && !audioUrl.startsWith('file://')) {
-      final cacheSongId = song.id;
-      final cacheUrl = audioUrl;
-      final dur = song.duration > Duration.zero ? song.duration : const Duration(minutes: 8);
-      Future.delayed(dur + const Duration(seconds: 5), () {
-        if (_currentSong?.id != cacheSongId) {
-          _youtubeService.cacheAudioInBackground(cacheSongId, cacheUrl);
-        }
-      });
+      // Cache this song's audio in the background once the NEXT song starts
+      // (checked when the next playSong runs) instead of a fire-and-forget
+      // Future.delayed that never fires if the app is killed first.
+      _backgroundCacheCandidates[song.id] = audioUrl;
     }
 
     final currentQueue = this.queue;
@@ -1657,6 +1688,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     _notifyTimer?.cancel();
     _positionSaveTimer?.cancel();
     _stallTimer?.cancel();
+    _positionSub?.cancel();
+    _durationSub?.cancel();
+    _playbackStateSub?.cancel();
+    _connectivitySub?.cancel();
     if (_isInitialized) {
       if (_currentSong != null) {
         _historyService.savePosition(_currentSong!, currentPosition.inSeconds);
