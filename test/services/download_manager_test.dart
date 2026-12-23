@@ -68,7 +68,7 @@ class _FakeResolver implements AudioStreamResolver {
   _FakeResolver(this.handler);
 
   @override
-  Future<ResolvedAudioStream> resolve(String videoId) {
+  Future<ResolvedAudioStream> resolve(String videoId, {int maxBitrateKbps = 0}) {
     calls++;
     return handler(videoId);
   }

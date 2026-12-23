@@ -128,6 +128,8 @@
     "placeholders": { "title": { "type": "String" } }
   },
   "songRemoveFromLibrary": "Eliminar de la biblioteca",
+  "songShareFile": "Compartir canción",
+  "songNotDownloaded": "Descarga la canción primero para compartirla",
   "playerNoSong": "No hay canción reproduciéndose",
   "rateLimited": "YouTube limitó las solicitudes — reproduciendo descargas",
   "songs": "{count} canciones",

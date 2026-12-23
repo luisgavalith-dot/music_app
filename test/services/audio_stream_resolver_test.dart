@@ -14,7 +14,7 @@ void main() {
   test('parses the native resolver response', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'resolveAudioStream');
-      expect(call.arguments, {'videoId': 'dQw4w9WgXcQ'});
+      expect(call.arguments, {'videoId': 'dQw4w9WgXcQ', 'maxBitrateKbps': 0});
       return {
         'url': 'https://example.invalid/audio',
         'mimeType': 'audio/mp4',

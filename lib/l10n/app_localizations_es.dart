@@ -322,6 +322,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get songRemoveFromLibrary => 'Eliminar de la biblioteca';
 
   @override
+  String get songShareFile => 'Compartir canción';
+
+  @override
+  String get songNotDownloaded => 'Descarga la canción primero para compartirla';
+
+  @override
   String get playerNoSong => 'No hay canción reproduciéndose';
 
   @override

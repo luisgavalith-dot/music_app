@@ -33,6 +33,7 @@ dependencies:
   flutter_inappwebview: ^6.0.0
   device_info_plus: ^10.0.0
   package_info_plus: ^8.0.0
+  share_plus: ^10.0.0
 
 dev_dependencies:
   flutter_test:

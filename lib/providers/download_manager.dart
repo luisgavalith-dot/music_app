@@ -128,6 +128,9 @@ class DownloadManager extends ChangeNotifier {
   DownloadQuality _quality = DownloadQuality.high;
   DownloadQuality get quality => _quality;
 
+  /// Exposes the storage service so widgets can look up downloaded file paths.
+  DownloadService get storage => _storage;
+
   Future<void> setQuality(DownloadQuality quality) async {
     if (quality == _quality) return;
     _quality = quality;

@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../l10n/app_localizations.dart';
 import '../models/music_models.dart';
 import '../providers/music_player_provider.dart';
@@ -203,10 +207,22 @@ class _SongListTileState extends State<SongListTile> with SingleTickerProviderSt
                                 );
                               }
                               if (status == DownloadStatus.completed) {
-                                return Icon(
-                                  Icons.download_done_rounded,
-                                  size: 22,
-                                  color: primaryColor,
+                                return Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.download_done_rounded,
+                                      size: 22,
+                                      color: primaryColor,
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.more_vert_rounded, size: 22, color: Colors.white24),
+                                      onPressed: () {
+                                        HapticFeedback.lightImpact();
+                                        _showOptions(context, l10n);
+                                      },
+                                    ),
+                                  ],
                                 );
                               }
                               if (!context.watch<AuthProvider>().canDownload) {
@@ -266,6 +282,14 @@ class _SongListTileState extends State<SongListTile> with SingleTickerProviderSt
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
+                leading: const Icon(Icons.ios_share_rounded, color: Colors.white70),
+                title: Text(AppLocalizations.of(context)!.songShareFile, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _shareSongFile(context);
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
                 title: Text(AppLocalizations.of(context)!.songRemoveFromLibrary, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
                 onTap: () {
@@ -277,6 +301,39 @@ class _SongListTileState extends State<SongListTile> with SingleTickerProviderSt
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _shareSongFile(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final path = await context.read<DownloadManager>().storage.getDownloadedPath(widget.song);
+    if (!mounted) return;
+    if (path == null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.songNotDownloaded)),
+      );
+      return;
+    }
+    final renderBox = this.context.findRenderObject() as RenderBox?;
+    final shareOrigin = renderBox != null
+        ? renderBox.localToGlobal(Offset.zero) & renderBox.size
+        : null;
+    // Copy to a temp file named "Title - Artist" so the share sheet
+    // (and WhatsApp) shows a friendly name instead of the video ID.
+    final ext = path.split('.').last;
+    final safeName =
+        '${widget.song.title} - ${widget.song.artist}'
+        .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
+        .trim();
+    final tempDir = await getTemporaryDirectory();
+    final namedFile = File('${tempDir.path}/$safeName.$ext');
+    await File(path).copy(namedFile.path);
+
+    await Share.shareXFiles(
+      [XFile(namedFile.path, mimeType: 'audio/*')],
+      text: '${widget.song.title} — ${widget.song.artist}',
+      sharePositionOrigin: shareOrigin,
     );
   }
 

@@ -689,6 +689,18 @@ abstract class AppLocalizations {
   /// **'Remove from Library'**
   String get songRemoveFromLibrary;
 
+  /// No description provided for @songShareFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Share song file'**
+  String get songShareFile;
+
+  /// No description provided for @songNotDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the song first to share it'**
+  String get songNotDownloaded;
+
   /// No description provided for @playerNoSong.
   ///
   /// In en, this message translates to:

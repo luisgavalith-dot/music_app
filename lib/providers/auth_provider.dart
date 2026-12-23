@@ -11,18 +11,24 @@ class AuthProvider extends ChangeNotifier {
   final GoogleSignIn _googleSignIn = GoogleSignIn();
   final ApiService _api = ApiService();
 
+  // TEMP DEBUG BYPASS: fake signed-in state so all flows (download, sync UI,
+  // admin tools) can be exercised without Firebase OAuth configured locally.
+  // NOT FOR COMMIT — revert to false / remove before shipping.
+  static const bool debugBypassAuth = true;
+
   User? get user => _auth.currentUser;
-  bool get isSignedIn => user != null;
+  bool get isSignedIn => debugBypassAuth || user != null;
   bool _loading = false;
   bool get loading => _loading;
 
-  bool get isAdmin => user?.email == 'lx.mw001@gmail.com';
+  bool get isAdmin => debugBypassAuth || user?.email == 'lx.mw001@gmail.com';
 
   // Cached permissions from token claims
   Set<String> _permissions = {};
   bool hasPermission(String permission) => _permissions.contains(permission);
-  bool get canDownload => hasPermission('offline_play');
-  bool get hasSuggestedPlaylists => hasPermission('suggest_playlists');
+  bool get canDownload => debugBypassAuth || hasPermission('offline_play');
+  bool get hasSuggestedPlaylists =>
+      debugBypassAuth || hasPermission('suggest_playlists');
 
   AuthProvider() {
     _loadCachedPermissions();
@@ -65,6 +71,12 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<bool> signInWithGoogle() async {
+    // TEMP DEBUG BYPASS: pretend sign-in succeeded without touching Firebase.
+    if (debugBypassAuth) {
+      rlog('[Auth] DEBUG BYPASS: signInWithGoogle short-circuited');
+      notifyListeners();
+      return true;
+    }
     try {
       _loading = true;
       notifyListeners();
@@ -88,6 +100,11 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    // TEMP DEBUG BYPASS: keep the fake signed-in state; just clear perms cache.
+    if (debugBypassAuth) {
+      rlog('[Auth] DEBUG BYPASS: signOut ignored');
+      return;
+    }
     await _googleSignIn.signOut();
     await _auth.signOut();
     _permissions = {};

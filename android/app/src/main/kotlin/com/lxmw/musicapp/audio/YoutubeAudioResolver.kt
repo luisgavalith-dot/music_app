@@ -71,27 +71,44 @@ class YoutubeAudioResolver {
             throw AudioResolverException("NO_AUDIO_STREAM", "No compatible audio stream found")
         }
 
+        android.util.Log.d(
+            "AudioResolver",
+            "video=$videoId cap=$maxBitrateKbps streams=" +
+                candidates.joinToString { s ->
+                    "${s.id}:${s.format?.mimeType}:${s.averageBitrate}/${s.bitrate}"
+                },
+        )
+
+        // NewPipe may report the bitrate only on `bitrate` (instant) or
+        // `averageBitrate`; use whichever is known so caps work reliably.
+        fun effectiveBitrate(stream: AudioStream): Int =
+            if (stream.averageBitrate > 0) stream.averageBitrate else stream.bitrate
+
+        // maxBitrateKbps == 0 means "highest available" (previous behavior):
+        // prefer mp4, fall back to any audio format. With a cap, consider ALL
+        // audio formats — YouTube usually offers only one mp4 audio stream
+        // (128 kbps), while the lower bitrates are Opus/WebM only.
         val mp4Candidates = candidates.filter { it.format?.mimeType?.contains("mp4") == true }
-        val pool = if (mp4Candidates.isNotEmpty()) mp4Candidates else candidates
-        // maxBitrateKbps == 0 means "highest available" (previous behavior).
-        // Otherwise pick the highest-quality stream that does not exceed the
-        // cap; if every stream exceeds it, fall back to the smallest one so
-        // low-quality downloads still work on videos with only high-bitrate
-        // audio.
         val chosen = if (maxBitrateKbps <= 0) {
-            pool.maxByOrNull { stream ->
-                val bitrate = stream.averageBitrate
-                if (bitrate > 0) bitrate else 0
-            }
+            (mp4Candidates.ifEmpty { candidates }).maxByOrNull { stream -> effectiveBitrate(stream) }
         } else {
             val cap = maxBitrateKbps * 1000
-            val withinCap = pool.filter { it.averageBitrate in 1..cap }
+            val withinCap = candidates.filter { effectiveBitrate(it) in 1..cap }
             if (withinCap.isNotEmpty()) {
-                withinCap.maxByOrNull { it.averageBitrate }
+                withinCap.maxByOrNull { effectiveBitrate(it) }
             } else {
-                pool.minByOrNull { if (it.averageBitrate > 0) it.averageBitrate else Int.MAX_VALUE }
+                candidates.minByOrNull { stream ->
+                    val bitrate = effectiveBitrate(stream)
+                    if (bitrate > 0) bitrate else Int.MAX_VALUE
+                }
             }
         } ?: throw AudioResolverException("NO_AUDIO_STREAM", "No compatible audio stream found")
+
+        android.util.Log.d(
+            "AudioResolver",
+            "chosen itag=${chosen.id} mime=${chosen.format?.mimeType} " +
+                "avg=${chosen.averageBitrate} instant=${chosen.bitrate}",
+        )
 
         val expiresAt = Uri.parse(chosen.content)
             .getQueryParameter("expire")
