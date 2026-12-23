@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
-import '../models/music_models.dart';
 import 'youtube_web_player.dart';
 
 /// Audio player handler that routes YouTube playback to a native WebView
@@ -295,23 +294,6 @@ class AudioPlayerHandler extends BaseAudioHandler {
       'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9',
       'accept-language': 'en-US,en;q=0.5',
     };
-  }
-
-  bool _isWebm(String url) => url.contains('mime=audio%2Fwebm') || url.contains('mime=audio/webm');
-
-  Future<void> setQueue(List<Song> songs) async {
-    final audioSources = songs.map((song) => AudioSource.uri(
-      Uri.parse(song.audioUrl),
-      tag: MediaItem(
-        id: song.id,
-        title: song.title,
-        artist: song.artist,
-        artUri: Uri.parse(song.imageUrl),
-        duration: song.duration,
-      ),
-      headers: _headersForUrl(song.audioUrl),
-    )).toList();
-    await _player.setAudioSources(audioSources);
   }
 
   // Position/duration getters — always use merged streams so the provider's
