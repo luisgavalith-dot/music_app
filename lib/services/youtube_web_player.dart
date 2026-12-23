@@ -186,15 +186,21 @@ class YouTubeWebPlayer {
 
   void _sendCommand(String command, Map<String, dynamic> args) {
     if (_isReady) {
-      _channel.invokeMethod('cmd', {'command': command, ...args});
+      // Platform-channel sends can throw if the engine is detached
+      // (e.g. activity destroyed) — never let that crash the player.
+      _channel.invokeMethod('cmd', {'command': command, ...args}).catchError((_) {});
     } else {
       _commandQueue.add(_PendingCommand(command, args));
     }
   }
 
   void _flushQueue() {
+    // Drop commands older than 30s — a stale 'load' queued before the
+    // WebView became ready would otherwise fire against whatever video
+    // the player has since moved on to.
+    _commandQueue.removeWhere((cmd) => DateTime.now().difference(cmd.createdAt) > const Duration(seconds: 30));
     for (final cmd in _commandQueue) {
-      _channel.invokeMethod('cmd', {'command': cmd.command, ...cmd.args});
+      _channel.invokeMethod('cmd', {'command': cmd.command, ...cmd.args}).catchError((_) {});
     }
     _commandQueue.clear();
   }
@@ -284,5 +290,6 @@ class YouTubeWebPlayer {
 class _PendingCommand {
   final String command;
   final Map<String, dynamic> args;
+  final DateTime createdAt = DateTime.now();
   _PendingCommand(this.command, this.args);
 }
