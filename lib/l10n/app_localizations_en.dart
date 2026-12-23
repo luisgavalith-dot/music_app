@@ -222,6 +222,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get downloadQualityTitle => 'Download Quality';
+
+  @override
+  String get downloadQualitySubtitle => 'Applies to new downloads';
+
+  @override
+  String get downloadQualityHigh => 'High';
+
+  @override
+  String get downloadQualityHighSubtitle => 'Best audio, largest files (~3-8 MB per song)';
+
+  @override
+  String get downloadQualityMedium => 'Medium';
+
+  @override
+  String get downloadQualityMediumSubtitle => 'Good audio, smaller files (~2-3 MB per song)';
+
+  @override
+  String get downloadQualityLow => 'Low';
+
+  @override
+  String get downloadQualityLowSubtitle => 'Fastest downloads, smallest files (~1-2 MB per song)';
+
+  @override
   String get personalizationTitle => 'PERSONALIZATION';
 
   @override

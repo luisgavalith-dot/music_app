@@ -90,6 +90,14 @@
       "total": { "type": "int" }
     }
   },
+  "downloadQualityTitle": "Calidad de descarga",
+  "downloadQualitySubtitle": "Se aplica a nuevas descargas",
+  "downloadQualityHigh": "Alta",
+  "downloadQualityHighSubtitle": "Mejor audio, archivos grandes (~3-8 MB por canción)",
+  "downloadQualityMedium": "Media",
+  "downloadQualityMediumSubtitle": "Buen audio, archivos más pequeños (~2-3 MB por canción)",
+  "downloadQualityLow": "Baja",
+  "downloadQualityLowSubtitle": "Descargas más rápidas, archivos mínimos (~1-2 MB por canción)",
   "personalizationTitle": "PERSONALIZACIÓN",
   "personalizationAdaptive": "Interfaz adaptable",
   "personalizationAdaptiveSubtitle": "Los colores siguen la portada actual",

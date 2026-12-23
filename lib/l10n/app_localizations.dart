@@ -497,6 +497,54 @@ abstract class AppLocalizations {
   /// **'Downloaded {completed} of {total} tracks'**
   String libraryDownloadProgress(int completed, int total);
 
+  /// No description provided for @downloadQualityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Quality'**
+  String get downloadQualityTitle;
+
+  /// No description provided for @downloadQualitySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to new downloads'**
+  String get downloadQualitySubtitle;
+
+  /// No description provided for @downloadQualityHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get downloadQualityHigh;
+
+  /// No description provided for @downloadQualityHighSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Best audio, largest files (~3-8 MB per song)'**
+  String get downloadQualityHighSubtitle;
+
+  /// No description provided for @downloadQualityMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get downloadQualityMedium;
+
+  /// No description provided for @downloadQualityMediumSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Good audio, smaller files (~2-3 MB per song)'**
+  String get downloadQualityMediumSubtitle;
+
+  /// No description provided for @downloadQualityLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get downloadQualityLow;
+
+  /// No description provided for @downloadQualityLowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fastest downloads, smallest files (~1-2 MB per song)'**
+  String get downloadQualityLowSubtitle;
+
   /// No description provided for @personalizationTitle.
   ///
   /// In en, this message translates to:

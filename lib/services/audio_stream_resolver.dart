@@ -50,7 +50,7 @@ class ResolvedAudioStream {
 }
 
 abstract class AudioStreamResolver {
-  Future<ResolvedAudioStream> resolve(String videoId);
+  Future<ResolvedAudioStream> resolve(String videoId, {int maxBitrateKbps});
 }
 
 class AndroidAudioStreamResolver implements AudioStreamResolver {
@@ -63,11 +63,12 @@ class AndroidAudioStreamResolver implements AudioStreamResolver {
       : _channel = channel ?? _defaultChannel;
 
   @override
-  Future<ResolvedAudioStream> resolve(String videoId) async {
+  Future<ResolvedAudioStream> resolve(String videoId,
+      {int maxBitrateKbps = 0}) async {
     try {
       final result = await _channel.invokeMethod<dynamic>(
         'resolveAudioStream',
-        {'videoId': videoId},
+        {'videoId': videoId, 'maxBitrateKbps': maxBitrateKbps},
       );
       if (result is! Map) {
         throw const AudioStreamResolutionException(

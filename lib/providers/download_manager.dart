@@ -20,6 +20,30 @@ enum DownloadStatus {
   cancelled
 }
 
+/// Target audio quality for downloads. Higher quality = bigger files and
+/// longer download times.
+enum DownloadQuality {
+  /// Highest available bitrate (~128-256 kbps, ~3-8 MB per song).
+  high(0),
+
+  /// ~96 kbps cap (~2-3 MB per song).
+  medium(96),
+
+  /// ~50 kbps cap (~1-2 MB per song).
+  low(50);
+
+  const DownloadQuality(this.maxBitrateKbps);
+
+  /// Bitrate cap in kbps passed to the native resolver. 0 = no cap.
+  final int maxBitrateKbps;
+
+  static DownloadQuality fromName(String? name) =>
+      DownloadQuality.values.firstWhere(
+        (q) => q.name == name,
+        orElse: () => DownloadQuality.high,
+      );
+}
+
 typedef DownloadSyncCallback = void Function(Song song, bool downloaded);
 
 class DownloadTask {
@@ -80,6 +104,7 @@ class _RetryableDownload implements Exception {
 /// Owns the download queue, concurrency, retries, resume, and persistence.
 class DownloadManager extends ChangeNotifier {
   static const _tasksKey = 'download_tasks_v1';
+  static const _qualityKey = 'download_quality_v1';
 
   final AudioStreamResolver _resolver;
   final DownloadService _storage;
@@ -99,6 +124,17 @@ class DownloadManager extends ChangeNotifier {
   Future<void> _persistChain = Future<void>.value();
   Timer? _notifyTimer;
   bool _disposed = false;
+
+  DownloadQuality _quality = DownloadQuality.high;
+  DownloadQuality get quality => _quality;
+
+  Future<void> setQuality(DownloadQuality quality) async {
+    if (quality == _quality) return;
+    _quality = quality;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_qualityKey, quality.name);
+  }
 
   DownloadManager({
     AudioStreamResolver? resolver,
@@ -123,6 +159,7 @@ class DownloadManager extends ChangeNotifier {
     }
 
     final prefs = await SharedPreferences.getInstance();
+    _quality = DownloadQuality.fromName(prefs.getString(_qualityKey));
     final raw = prefs.getString(_tasksKey);
     if (raw != null) {
       try {
@@ -249,7 +286,10 @@ class DownloadManager extends ChangeNotifier {
 
       ResolvedAudioStream stream;
       try {
-        stream = await _resolver.resolve(song.id);
+        stream = await _resolver.resolve(
+          song.id,
+          maxBitrateKbps: _quality.maxBitrateKbps,
+        );
       } catch (e) {
         lastError = e.toString();
         if (e is AudioStreamResolutionException &&

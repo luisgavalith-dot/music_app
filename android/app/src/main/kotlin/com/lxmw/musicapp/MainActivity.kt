@@ -129,10 +129,11 @@ class MainActivity : AudioServiceActivity() {
                     result.error("INVALID_ARGUMENT", "videoId is required", null)
                     return@setMethodCallHandler
                 }
+                val maxBitrateKbps = call.argument<Int>("maxBitrateKbps") ?: 0
 
                 audioResolverExecutor.execute {
                     try {
-                        val stream = audioResolver.resolve(videoId)
+                        val stream = audioResolver.resolve(videoId, maxBitrateKbps)
                         runOnUiThread {
                             result.success(mapOf(
                                 "url" to stream.url,

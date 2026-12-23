@@ -90,6 +90,14 @@
       "total": { "type": "int" }
     }
   },
+  "downloadQualityTitle": "Download Quality",
+  "downloadQualitySubtitle": "Applies to new downloads",
+  "downloadQualityHigh": "High",
+  "downloadQualityHighSubtitle": "Best audio, largest files (~3-8 MB per song)",
+  "downloadQualityMedium": "Medium",
+  "downloadQualityMediumSubtitle": "Good audio, smaller files (~2-3 MB per song)",
+  "downloadQualityLow": "Low",
+  "downloadQualityLowSubtitle": "Fastest downloads, smallest files (~1-2 MB per song)",
   "personalizationTitle": "PERSONALIZATION",
   "personalizationAdaptive": "Adaptive Interface",
   "personalizationAdaptiveSubtitle": "Colors follow current album art",

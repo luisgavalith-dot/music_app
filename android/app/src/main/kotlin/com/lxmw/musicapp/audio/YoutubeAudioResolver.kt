@@ -45,7 +45,7 @@ class YoutubeAudioResolver {
         }
     }
 
-    fun resolve(videoId: String): ResolvedAudioStream {
+    fun resolve(videoId: String, maxBitrateKbps: Int = 0): ResolvedAudioStream {
         if (!videoIdPattern.matches(videoId)) {
             throw AudioResolverException("INVALID_ARGUMENT", "Invalid YouTube video ID")
         }
@@ -73,9 +73,24 @@ class YoutubeAudioResolver {
 
         val mp4Candidates = candidates.filter { it.format?.mimeType?.contains("mp4") == true }
         val pool = if (mp4Candidates.isNotEmpty()) mp4Candidates else candidates
-        val chosen = pool.maxByOrNull { stream ->
-            val bitrate = stream.averageBitrate
-            if (bitrate > 0) bitrate else 0
+        // maxBitrateKbps == 0 means "highest available" (previous behavior).
+        // Otherwise pick the highest-quality stream that does not exceed the
+        // cap; if every stream exceeds it, fall back to the smallest one so
+        // low-quality downloads still work on videos with only high-bitrate
+        // audio.
+        val chosen = if (maxBitrateKbps <= 0) {
+            pool.maxByOrNull { stream ->
+                val bitrate = stream.averageBitrate
+                if (bitrate > 0) bitrate else 0
+            }
+        } else {
+            val cap = maxBitrateKbps * 1000
+            val withinCap = pool.filter { it.averageBitrate in 1..cap }
+            if (withinCap.isNotEmpty()) {
+                withinCap.maxByOrNull { it.averageBitrate }
+            } else {
+                pool.minByOrNull { if (it.averageBitrate > 0) it.averageBitrate else Int.MAX_VALUE }
+            }
         } ?: throw AudioResolverException("NO_AUDIO_STREAM", "No compatible audio stream found")
 
         val expiresAt = Uri.parse(chosen.content)

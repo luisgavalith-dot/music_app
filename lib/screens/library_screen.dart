@@ -172,6 +172,11 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
                   ),
                   actions: [
                     _buildOfflineChip(),
+                    IconButton(
+                      onPressed: _showDownloadQualitySheet,
+                      icon: const Icon(Icons.tune_rounded, size: 20, color: Colors.white60),
+                      tooltip: l10n.downloadQualityTitle,
+                    ),
                     const SizedBox(width: 12),
                   ],
                   bottom: PreferredSize(
@@ -237,6 +242,157 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
           Tab(text: '  Artists  '),
           Tab(text: '  Genres  '),
         ],
+      ),
+    );
+  }
+
+  void _showDownloadQualitySheet() {
+    HapticFeedback.mediumImpact();
+    final l10n = _l10n;
+    final manager = context.read<DownloadManager>();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF0F0F0F),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(40)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 16),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.downloadQualityTitle,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    Text(
+                      l10n.downloadQualitySubtitle,
+                      style: const TextStyle(
+                        color: Colors.white38,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              AnimatedBuilder(
+                animation: manager,
+                builder: (context, _) {
+                  final current = manager.quality;
+                  return Column(
+                    children: [
+                      _qualityOption(
+                        context,
+                        manager: manager,
+                        quality: DownloadQuality.high,
+                        title: l10n.downloadQualityHigh,
+                        subtitle: l10n.downloadQualityHighSubtitle,
+                        icon: Icons.high_quality_rounded,
+                        selected: current == DownloadQuality.high,
+                      ),
+                      _qualityOption(
+                        context,
+                        manager: manager,
+                        quality: DownloadQuality.medium,
+                        title: l10n.downloadQualityMedium,
+                        subtitle: l10n.downloadQualityMediumSubtitle,
+                        icon: Icons.graphic_eq_rounded,
+                        selected: current == DownloadQuality.medium,
+                      ),
+                      _qualityOption(
+                        context,
+                        manager: manager,
+                        quality: DownloadQuality.low,
+                        title: l10n.downloadQualityLow,
+                        subtitle: l10n.downloadQualityLowSubtitle,
+                        icon: Icons.compress_rounded,
+                        selected: current == DownloadQuality.low,
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _qualityOption(
+    BuildContext context, {
+    required DownloadManager manager,
+    required DownloadQuality quality,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool selected,
+  }) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        manager.setQuality(quality);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              selected ? Icons.check_circle_rounded : icon,
+              size: 24,
+              color: selected ? primary : Colors.white38,
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: selected ? primary : Colors.white,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.white38,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
