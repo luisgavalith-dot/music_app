@@ -46,7 +46,7 @@ class YoutubeExplodeGateway implements YoutubeGateway {
   @override
   Future<String> getAudioUrl(String videoId) async {
     // Only the android client reliably returns streams currently (see
-    // YOUTUBE_STREAM_ISSUE.md). The ios/tv/safari fallbacks used to add up
+    // docs/YOUTUBE_STREAM_ISSUE.md). The ios/tv/safari fallbacks used to add up
     // to ~160s of doomed timeouts before failing, so they were removed.
     Object? lastError;
     for (int attempt = 0; attempt < 2; attempt++) {
