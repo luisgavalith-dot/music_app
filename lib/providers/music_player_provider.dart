@@ -715,8 +715,17 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         _normalIndex = _normalQueue.indexWhere((s) => s.id == song.id);
         if (_normalIndex < 0) _normalIndex = 0;
       } else {
-        _pendingPlaylistName = null;
-        _pendingPlaylistSongs = null;
+        if (searchQuery != null && searchQuery.isNotEmpty) {
+          // Search-initiated playback: remember the query as a pending
+          // playlist so it can be saved to Recently Played once the
+          // auto-generated suggestions prove engaging (see
+          // _markPendingPlaylistLiked / _checkPendingPlaylistThreshold).
+          _pendingPlaylistName = searchQuery;
+          _pendingPlaylistSongs = [song];
+        } else {
+          _pendingPlaylistName = null;
+          _pendingPlaylistSongs = null;
+        }
         _pendingPlaylistLikedCount = 0;
         _normalQueue = [song];
         _normalIndex = 0;
@@ -1411,6 +1420,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         );
         _normalQueue.add(candidate);
         _normalIndex = _normalQueue.length - 1;
+        _pendingPlaylistSongs?.add(candidate);
         _updateAudioHandlerQueue();
         playSong(candidate, fromQueue: true);
         return;
@@ -1426,6 +1436,12 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           _usedSeedQueries.add(query);
           final songs = await _youtubeService.searchByQuery(query, maxResults: 20);
           _addToQueue(songs, _currentSong!.id);
+          if (_pendingPlaylistSongs != null) {
+            final existing = _pendingPlaylistSongs!.map((s) => s.id).toSet();
+            _pendingPlaylistSongs!.addAll(
+              songs.where((s) => !existing.contains(s.id)).take(5),
+            );
+          }
           final currentQueue = queue;
           final index = currentIndex;
           if (currentQueue.isNotEmpty && index < currentQueue.length - 1) {
@@ -1449,6 +1465,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           _normalQueue.add(suggestions.first);
           _normalIndex = _normalQueue.length - 1;
         }
+        _pendingPlaylistSongs?.add(suggestions.first);
         _updateAudioHandlerQueue();
         playSong(suggestions.first);
       }
