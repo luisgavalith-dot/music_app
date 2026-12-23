@@ -324,12 +324,17 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           final duration = totalDuration;
           final played = _lastPosition.inSeconds;
           final wasPlaying = played >= 10;
-          // For WebView playback, YouTube state 0 (ended) is authoritative —
-          // skip the nearEnd heuristic that can fail when duration is stale.
           final isWebView = _audioHandler.isUsingWebView;
-          final nearEnd = isWebView || (duration.inSeconds > 0
-              ? played >= (duration.inSeconds - 15) || played >= (duration.inSeconds * 0.8)
-              : played >= 20);
+          // When the duration is known, require the position to actually be
+          // near the end — for WebView too. YouTube's embed can stop a video
+          // early (covered-view pause after ~40s, network errors) and report
+          // it as "ended"; trusting that blindly skipped songs at ~43s.
+          // Only when the duration is unknown do we fall back to trusting
+          // the WebView's ended event (or 20s+ of playback elsewhere).
+          final durationSec = duration.inSeconds;
+          final nearEnd = durationSec > 0
+              ? played >= (durationSec - 15) || played >= (durationSec * 0.8)
+              : (isWebView || played >= 20);
           if (completedSongId != null && (isWebView || wasPlaying) && nearEnd) {
             _lastCompletedSongId = completedSongId;
             _historyService.recordPlay(_currentSong!, _lastPosition.inSeconds);
@@ -352,6 +357,13 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
                 nextSong();
               }
             });
+          } else if (durationSec > 0 && played < durationSec * 0.8) {
+            // Spurious "ended" far from the song's real end (YouTube embed
+            // stopped early). Don't skip — resume from where it stopped so
+            // the rest of the song still plays.
+            rlog('[MusicPlayer] Spurious ended at ${played}s/${durationSec}s — resuming $_currentSong');
+            _lastCompletedSongId = null;
+            _audioHandler.play();
           }
         }
 
