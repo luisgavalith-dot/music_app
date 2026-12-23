@@ -36,8 +36,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeNoSuggestions => 'No suggestions yet';
 
   @override
-  String get homeNoPlaylists =>
-      'No playlists yet. Search for a song to generate one.';
+  String get homeNoPlaylists => 'No playlists yet. Search for a song to generate one.';
 
   @override
   String get searchHint => 'Songs, artists, mixes...';
@@ -73,8 +72,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryNoLiked => 'No liked songs yet.';
 
   @override
-  String get libraryNoDownloads =>
-      'No downloaded songs yet.\nTap ↓ on any song to download.';
+  String get libraryNoDownloads => 'No downloaded songs yet.\nTap ↓ on any song to download.';
 
   @override
   String get libraryPlayAll => 'Play All';
@@ -103,8 +101,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerNoLyrics => 'No lyrics found.';
 
   @override
-  String get playerTranscribeNeedsDownload =>
-      'Download the song first to transcribe.';
+  String get playerTranscribeNeedsDownload => 'Download the song first to transcribe.';
 
   @override
   String playerTranscribeError(String message) {
@@ -115,8 +112,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerTranscriptionTitle => 'Transcription';
 
   @override
-  String get playerNoTranscription =>
-      'No transcription yet. Tap the translate icon to generate synced lyrics from the audio.';
+  String get playerNoTranscription => 'No transcription yet. Tap the translate icon to generate synced lyrics from the audio.';
 
   @override
   String get updateAvailable => 'A new version is available!';
@@ -232,8 +228,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personalizationAdaptive => 'Adaptive Interface';
 
   @override
-  String get personalizationAdaptiveSubtitle =>
-      'Colors follow current album art';
+  String get personalizationAdaptiveSubtitle => 'Colors follow current album art';
 
   @override
   String get personalizationThemePreset => 'Theme Preset';

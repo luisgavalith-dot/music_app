@@ -36,8 +36,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get homeNoSuggestions => 'Aún no hay sugerencias';
 
   @override
-  String get homeNoPlaylists =>
-      'Sin listas aún. Busca una canción para generar una.';
+  String get homeNoPlaylists => 'Sin listas aún. Busca una canción para generar una.';
 
   @override
   String get searchHint => 'Canciones, artistas, mezclas...';
@@ -73,8 +72,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get libraryNoLiked => 'Aún no tienes canciones favoritas.';
 
   @override
-  String get libraryNoDownloads =>
-      'Sin canciones descargadas.\nToca ↓ en cualquier canción para descargar.';
+  String get libraryNoDownloads => 'Sin canciones descargadas.\nToca ↓ en cualquier canción para descargar.';
 
   @override
   String get libraryPlayAll => 'Reproducir todo';
@@ -103,8 +101,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get playerNoLyrics => 'No se encontró la letra.';
 
   @override
-  String get playerTranscribeNeedsDownload =>
-      'Descarga la canción primero para transcribir.';
+  String get playerTranscribeNeedsDownload => 'Descarga la canción primero para transcribir.';
 
   @override
   String playerTranscribeError(String message) {
@@ -115,8 +112,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get playerTranscriptionTitle => 'Transcripción';
 
   @override
-  String get playerNoTranscription =>
-      'Sin transcripción aún. Toca el icono de traducir para generar letra sincronizada desde el audio.';
+  String get playerNoTranscription => 'Sin transcripción aún. Toca el icono de traducir para generar letra sincronizada desde el audio.';
 
   @override
   String get updateAvailable => '¡Hay una nueva versión disponible!';
@@ -139,12 +135,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get connectivityTest => 'Probar conectividad con YouTube';
 
   @override
-  String get connectivitySuccess =>
-      'ÉXITO: El dispositivo puede acceder a YouTube.';
+  String get connectivitySuccess => 'ÉXITO: El dispositivo puede acceder a YouTube.';
 
   @override
-  String get connectivityFail =>
-      'FALLO: El dispositivo no puede acceder a YouTube.';
+  String get connectivityFail => 'FALLO: El dispositivo no puede acceder a YouTube.';
 
   @override
   String get ok => 'OK';
@@ -234,8 +228,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get personalizationAdaptive => 'Interfaz adaptable';
 
   @override
-  String get personalizationAdaptiveSubtitle =>
-      'Los colores siguen la portada actual';
+  String get personalizationAdaptiveSubtitle => 'Los colores siguen la portada actual';
 
   @override
   String get personalizationThemePreset => 'Tema predefinido';
@@ -308,8 +301,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get playerNoSong => 'No hay canción reproduciéndose';
 
   @override
-  String get rateLimited =>
-      'YouTube limitó las solicitudes — reproduciendo descargas';
+  String get rateLimited => 'YouTube limitó las solicitudes — reproduciendo descargas';
 
   @override
   String songs(int count) {
@@ -619,8 +611,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get libraryDownloadResume => 'Reintentar descarga';
 
   @override
-  String get autoAddSimilarSongs =>
-      'Agregar canciones similares automáticamente';
+  String get autoAddSimilarSongs => 'Agregar canciones similares automáticamente';
 
   @override
   String get queueNowPlaying => 'Reproduciendo ahora';
@@ -629,8 +620,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get queueRemove => 'Quitar de la cola';
 
   @override
-  String get queueRepeatPaused =>
-      'Repetición activada: la cola automática está en pausa';
+  String get queueRepeatPaused => 'Repetición activada: la cola automática está en pausa';
 
   @override
   String get queueEmpty => 'No hay más canciones en cola';
