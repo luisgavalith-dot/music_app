@@ -45,17 +45,14 @@ class YoutubeExplodeGateway implements YoutubeGateway {
 
   @override
   Future<String> getAudioUrl(String videoId) async {
-    // null = android default (only client reliably returning streams currently)
-    final clientSets = <List<YoutubeApiClient>?>[
-      null, // android default — must be first
-      [YoutubeApiClient.ios, YoutubeApiClient.androidVr],
-      [YoutubeApiClient.tv, YoutubeApiClient.safari],
-    ];
+    // Only the android client reliably returns streams currently (see
+    // YOUTUBE_STREAM_ISSUE.md). The ios/tv/safari fallbacks used to add up
+    // to ~160s of doomed timeouts before failing, so they were removed.
     Object? lastError;
-    for (int attempt = 0; attempt < clientSets.length; attempt++) {
+    for (int attempt = 0; attempt < 2; attempt++) {
       try {
         final manifest = await _yt.videos.streamsClient
-            .getManifest(videoId, ytClients: clientSets[attempt])
+            .getManifest(videoId)
             .timeout(const Duration(seconds: 80));
         final streams = manifest.audioOnly
             .where((s) => s.codec.mimeType.startsWith('audio/'))
@@ -78,7 +75,7 @@ class YoutubeExplodeGateway implements YoutubeGateway {
           throw const YouTubeRateLimitException();
         }
         lastError = e;
-        if (attempt < clientSets.length - 1) {
+        if (attempt < 1) {
           try { _yt.close(); } catch (_) {}
           _yt = YoutubeExplode();
         }
