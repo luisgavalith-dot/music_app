@@ -14,6 +14,7 @@ import 'providers/music_player_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/download_manager.dart';
+import 'services/chunked_audio_downloader.dart';
 import 'screens/home_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/library_screen.dart';
@@ -95,9 +96,14 @@ void main() async {
           },
         ),
         ChangeNotifierProxyProvider<AuthProvider, DownloadManager>(
-          create: (_) => DownloadManager()..init(),
+          create: (_) => DownloadManager(
+            chunkedDownloader: MethodChannelChunkedAudioDownloader(),
+          )..init(),
           update: (_, auth, manager) {
-            final m = manager ?? (DownloadManager()..init());
+            final m = manager ??
+                (DownloadManager(
+                  chunkedDownloader: MethodChannelChunkedAudioDownloader(),
+                )..init());
             m.onSync = (song, downloaded) =>
                 auth.syncDownload(song.serverId, downloaded);
             return m;

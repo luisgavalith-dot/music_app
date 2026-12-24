@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:music_app/models/music_models.dart';
 import 'package:music_app/providers/download_manager.dart';
 import 'package:music_app/services/audio_stream_resolver.dart';
+import 'package:music_app/services/chunked_audio_downloader.dart';
 import 'package:music_app/services/download_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -89,6 +91,37 @@ class _FakeClient extends http.BaseClient {
     onClose?.call();
     super.close();
   }
+}
+
+class _FakeChunkedDownloader implements ChunkedAudioDownloader {
+  final Future<int> Function(
+    String id,
+    String url,
+    String filePath,
+    void Function(int received, int total)? onProgress,
+  ) handler;
+
+  int calls = 0;
+  String? lastUrl;
+  String? lastPath;
+
+  _FakeChunkedDownloader(this.handler);
+
+  @override
+  Future<int> download({
+    required String id,
+    required String url,
+    required String filePath,
+    void Function(int received, int total)? onProgress,
+  }) {
+    calls++;
+    lastUrl = url;
+    lastPath = filePath;
+    return handler(id, url, filePath, onProgress);
+  }
+
+  @override
+  Future<void> cancel(String id) async {}
 }
 
 Song _song(String id) => Song(
@@ -424,5 +457,101 @@ void main() {
 
     await Future.wait(songs.map((s) => service.removeDownloadedMeta(s.id)));
     expect(await service.getDownloadedSongs(), isEmpty);
+  });
+
+  test('uses the chunked native downloader when provided', () async {
+    final song = _song('chunked');
+    final bytes = List<int>.generate(4096, (i) => i % 251);
+    final downloads = <String>[];
+    final downloader = _FakeChunkedDownloader(
+      (id, url, path, onProgress) async {
+        downloads.add('$id $url');
+        await File(path).writeAsBytes(bytes);
+        onProgress?.call(2048, bytes.length);
+        onProgress?.call(bytes.length, bytes.length);
+        return bytes.length;
+      },
+    );
+    final manager = DownloadManager(
+      resolver: _FakeResolver((_) async => _stream('https://audio.invalid/chunked')),
+      chunkedDownloader: downloader,
+      storage: storage,
+      clientFactory: () => throw StateError('Dart http should not be used'),
+      retryDelay: Duration.zero,
+    );
+
+    await manager.init();
+    await manager.enqueue(song);
+    await _waitFor(
+        () => manager.statusFor(song.id) == DownloadStatus.completed);
+
+    expect(downloader.calls, 1);
+    expect(downloader.lastUrl, 'https://audio.invalid/chunked');
+    expect(downloads.single, contains(song.id));
+    expect(await (await storage.getDownloadFile(song)).readAsBytes(), bytes);
+    expect(manager.taskFor(song.id)?.received, bytes.length);
+    expect(manager.taskFor(song.id)?.total, bytes.length);
+  });
+
+  test('falls back to the Dart transfer when range download is unsupported',
+      () async {
+    final song = _song('norange');
+    final bytes = List<int>.filled(2048, 8);
+    final downloader = _FakeChunkedDownloader(
+      (id, url, path, onProgress) async {
+        throw PlatformException(
+          code: 'RANGE_UNSUPPORTED',
+          message: 'Server ignores Range',
+        );
+      },
+    );
+    final manager = DownloadManager(
+      resolver: _FakeResolver((_) async => _stream()),
+      chunkedDownloader: downloader,
+      storage: storage,
+      clientFactory: () => _FakeClient((_) => _ok(bytes)),
+      retryDelay: Duration.zero,
+    );
+
+    await manager.init();
+    await manager.enqueue(song);
+    await _waitFor(
+        () => manager.statusFor(song.id) == DownloadStatus.completed);
+
+    expect(downloader.calls, 1);
+    expect(await (await storage.getDownloadFile(song)).readAsBytes(), bytes);
+  });
+
+  test('cancel() also cancels the native chunked download', () async {
+    final song = _song('nativecancel');
+    final gate = Completer<int>();
+    final downloader = _FakeChunkedDownloader(
+      (id, url, path, onProgress) {
+        onProgress?.call(10, 100);
+        return gate.future;
+      },
+    );
+    final manager = DownloadManager(
+      resolver: _FakeResolver((_) async => _stream()),
+      chunkedDownloader: downloader,
+      storage: storage,
+      clientFactory: () => _FakeClient((_) => _ok(List<int>.filled(2048, 1))),
+      retryDelay: Duration.zero,
+    );
+
+    await manager.init();
+    await manager.enqueue(song);
+    await _waitFor(
+        () => manager.statusFor(song.id) == DownloadStatus.downloading);
+    await manager.cancel(song.id);
+    gate.completeError(
+      PlatformException(code: 'CANCELLED', message: 'Download cancelled'),
+    );
+    await _waitFor(
+        () => manager.statusFor(song.id) == DownloadStatus.cancelled);
+
+    expect(downloader.calls, 1);
+    expect(await (await storage.getPartialFile(song)).exists(), isFalse);
+    expect(manager.isDownloaded(song.id), isFalse);
   });
 }
