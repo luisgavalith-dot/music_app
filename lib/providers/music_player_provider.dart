@@ -294,6 +294,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           // truncate to 300, so a song could be marked complete up to a full
           // second early. Require the position to actually reach the duration.
           if (duration > Duration.zero && position >= duration && _currentSong?.id != _lastCompletedSongId) {
+            rlog('[MusicPlayer] position-fallback completion: ${_currentSong?.title} at ${position.inSeconds}s/${duration.inSeconds}s');
             _lastCompletedSongId = _currentSong?.id;
             _historyService.recordPlay(_currentSong!, position.inSeconds);
             Future.delayed(const Duration(milliseconds: 500), () {
@@ -325,17 +326,19 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           final played = _lastPosition.inSeconds;
           final wasPlaying = played >= 10;
           final isWebView = _audioHandler.isUsingWebView;
-          // When the duration is known, require the position to actually be
-          // near the end — for WebView too. YouTube's embed can stop a video
-          // early (covered-view pause after ~40s, network errors) and report
-          // it as "ended"; trusting that blindly skipped songs at ~43s.
-          // Only when the duration is unknown do we fall back to trusting
-          // the WebView's ended event (or 20s+ of playback elsewhere).
+          // Require the position to actually be near the end — for WebView
+          // too. YouTube's embed can stop a video early (covered-view pause
+          // after ~40s, network errors, pause-during-buffering quirks) and
+          // report it as "ended"; trusting that blindly skipped songs.
           final durationSec = duration.inSeconds;
+          // No blind trust for WebView "ended" without a known duration: a
+          // spurious ENDED in the first seconds (pause-during-buffering
+          // quirk) used to advance the track. Require real progress instead.
           final nearEnd = durationSec > 0
               ? played >= (durationSec - 15) || played >= (durationSec * 0.8)
-              : (isWebView || played >= 20);
+              : played >= 20;
           if (completedSongId != null && (isWebView || wasPlaying) && nearEnd) {
+            rlog('[MusicPlayer] completed-state advance: ${_currentSong?.title} played=${played}s/${durationSec}s webview=$isWebView');
             _lastCompletedSongId = completedSongId;
             _historyService.recordPlay(_currentSong!, _lastPosition.inSeconds);
             _markPendingPlaylistLiked(_currentSong!, _lastPosition.inSeconds);
@@ -711,6 +714,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     
     final isCompleted = _audioHandler.playbackState.value.processingState == AudioProcessingState.completed;
     if (_currentSong?.id == song.id && isPlaying && !isCompleted) return;
+    rlog('[MusicPlayer] playSong: "${song.title}" fromQueue=$fromQueue seekTo=${seekTo?.inSeconds}s prev="${_currentSong?.title}"');
 
     // Invalidate any continuation prefetched for the previous track.
     _continuationGeneration++;

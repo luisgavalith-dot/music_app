@@ -321,20 +321,77 @@ class _SongListTileState extends State<SongListTile> with SingleTickerProviderSt
         : null;
     // Copy to a temp file named "Title - Artist" so the share sheet
     // (and WhatsApp) shows a friendly name instead of the video ID.
-    final ext = path.split('.').last;
+    // The extension and MIME type come from the file's actual content
+    // (magic bytes), not from the stored name — downloads are always
+    // saved as <id>.mp4 even when the stream is Opus/WebM (quality cap).
+    final detected = await _detectAudioFormat(File(path));
     final safeName =
         '${widget.song.title} - ${widget.song.artist}'
         .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
         .trim();
     final tempDir = await getTemporaryDirectory();
-    final namedFile = File('${tempDir.path}/$safeName.$ext');
+    final namedFile = File('${tempDir.path}/$safeName.${detected.extension}');
     await File(path).copy(namedFile.path);
 
     await Share.shareXFiles(
-      [XFile(namedFile.path, mimeType: 'audio/*')],
+      // Generic MIME type: WhatsApp and other messengers show the file as a
+      // document (like any other file), not as a media attachment that must
+      // match a known audio/video type.
+      [XFile(namedFile.path, mimeType: 'application/octet-stream')],
       text: '${widget.song.title} — ${widget.song.artist}',
       sharePositionOrigin: shareOrigin,
     );
+  }
+
+  /// Sniffs the first bytes of [file] to determine the real audio container.
+  /// Falls back to m4a/audio/mp4 (the most common YouTube audio format).
+  static Future<({String extension, String mimeType})> _detectAudioFormat(
+      File file) async {
+    final header = <int>[];
+    try {
+      await for (final chunk
+          in file.openRead(0, 16).timeout(const Duration(seconds: 5))) {
+        header.addAll(chunk);
+        if (header.length >= 16) break;
+      }
+    } catch (_) {
+      header.clear();
+    }
+
+    // MP4/M4A: bytes 4-7 are 'ftyp'
+    if (header.length >= 8 &&
+        header[4] == 0x66 && // f
+        header[5] == 0x74 && // t
+        header[6] == 0x79 && // y
+        header[7] == 0x70) {
+      return (extension: 'm4a', mimeType: 'audio/mp4');
+    }
+    // Ogg (Opus audio): 'OggS'
+    if (header.length >= 4 &&
+        header[0] == 0x4F && // O
+        header[1] == 0x67 && // g
+        header[2] == 0x67 && // g
+        header[3] == 0x53) {
+      // S
+      return (extension: 'opus', mimeType: 'audio/ogg');
+    }
+    // WebM / Matroska (EBML): 0x1A45DFA3
+    if (header.length >= 4 &&
+        header[0] == 0x1A &&
+        header[1] == 0x45 &&
+        header[2] == 0xDF &&
+        header[3] == 0xA3) {
+      return (extension: 'weba', mimeType: 'audio/webm');
+    }
+    // MP3: ID3 tag or frame sync 0xFFEx
+    if ((header.length >= 3 &&
+            header[0] == 0x49 &&
+            header[1] == 0x44 &&
+            header[2] == 0x33) ||
+        (header.length >= 2 && header[0] == 0xFF && (header[1] & 0xE0) == 0xE0)) {
+      return (extension: 'mp3', mimeType: 'audio/mpeg');
+    }
+    return (extension: 'm4a', mimeType: 'audio/mp4');
   }
 
   Widget _defaultCover() => Container(

@@ -26,6 +26,12 @@ class AudioPlayerHandler extends BaseAudioHandler {
   // Set to true right after play() so buffering stateChange events don't
   // flip the icon back to paused before the player confirms playing=1.
   bool _optimisticPlaying = false;
+  // Set when pause() is issued. The YouTube iframe sometimes fires ENDED
+  // (state 0) instead of PAUSED (state 2) when pausing during buffering —
+  // treating that as song completion skipped to the next track seconds
+  // after the user tapped pause. While this window is open, an ENDED event
+  // is demoted to a pause.
+  bool _pauseRequested = false;
 
   /// True when the WebView IFrame player is the active backend. Used by the
   /// provider to treat YouTube 'ended' as authoritative song completion.
@@ -106,6 +112,17 @@ class AudioPlayerHandler extends BaseAudioHandler {
 
         _emitWebViewState();
         _playingMerger.add(_webPlayer.isPlaying);
+        debugPrint('[AudioHandler] webview state: $state pos=${_webPlayer.position.inSeconds}s');
+
+        // A pause was just requested and the iframe reported ENDED instead of
+        // PAUSED (known quirk when pausing during buffering). Demote it: the
+        // song is not finished, the user asked to pause.
+        if (state == YtWebPlayerState.ended && _pauseRequested) {
+          debugPrint('[AudioHandler] ENDED right after pause — treating as PAUSED');
+          _pauseRequested = false;
+          _emitWebViewStatePlaying(false);
+          return;
+        }
 
         if (state == YtWebPlayerState.ended) {
           playbackState.add(playbackState.value.copyWith(
@@ -199,6 +216,7 @@ class AudioPlayerHandler extends BaseAudioHandler {
   Future<void> play() async {
     if (_usingWebView) {
       _optimisticPlaying = true;      // set before await so the guard is active
+      _pauseRequested = false;        // user resumed — ENDED is real again
       _emitWebViewStatePlaying(true); // update UI immediately
       await _webPlayer.play();
       final current = mediaItem.value;
@@ -217,7 +235,9 @@ class AudioPlayerHandler extends BaseAudioHandler {
   Future<void> pause() async {
     if (_usingWebView) {
       _optimisticPlaying = false;
+      _pauseRequested = true;
       _emitWebViewStatePlaying(false); // update UI immediately
+      debugPrint('[AudioHandler] pause -> WebView pauseVideo cmd');
       await _webPlayer.pause();
     } else {
       await _player.pause();
@@ -252,6 +272,7 @@ class AudioPlayerHandler extends BaseAudioHandler {
   }
 
   Future<void> setAudioSource(String url, MediaItem item, {String? videoId, Duration? start}) async {
+    _pauseRequested = false; // new track — a real ENDED must not be demoted
     final isLocal = url.startsWith('/') || url.startsWith('file://');
 
     // On Android, route YouTube playback through the WebView IFrame player.

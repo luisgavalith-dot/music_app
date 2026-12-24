@@ -85,19 +85,25 @@ class YoutubeAudioResolver {
             if (stream.averageBitrate > 0) stream.averageBitrate else stream.bitrate
 
         // maxBitrateKbps == 0 means "highest available" (previous behavior):
-        // prefer mp4, fall back to any audio format. With a cap, consider ALL
-        // audio formats — YouTube usually offers only one mp4 audio stream
-        // (128 kbps), while the lower bitrates are Opus/WebM only.
+        // prefer mp4, fall back to any audio format. With a cap, prefer mp4
+        // within the cap; if YouTube only offers Opus/WebM below the cap
+        // (common — mp4 audio is usually a single 128 kbps stream), prefer
+        // the mp4 stream over the cap anyway: WebM/Opus files are not
+        // playable as audio attachments in WhatsApp and other messengers,
+        // and an m4a a few hundred KB larger is the safer default.
         val mp4Candidates = candidates.filter { it.format?.mimeType?.contains("mp4") == true }
         val chosen = if (maxBitrateKbps <= 0) {
             (mp4Candidates.ifEmpty { candidates }).maxByOrNull { stream -> effectiveBitrate(stream) }
         } else {
             val cap = maxBitrateKbps * 1000
-            val withinCap = candidates.filter { effectiveBitrate(it) in 1..cap }
-            if (withinCap.isNotEmpty()) {
-                withinCap.maxByOrNull { effectiveBitrate(it) }
+            val mp4WithinCap = mp4Candidates.filter { effectiveBitrate(it) in 1..cap }
+            if (mp4WithinCap.isNotEmpty()) {
+                mp4WithinCap.maxByOrNull { effectiveBitrate(it) }
             } else {
-                candidates.minByOrNull { stream ->
+                mp4Candidates.minByOrNull { stream ->
+                    val bitrate = effectiveBitrate(stream)
+                    if (bitrate > 0) bitrate else Int.MAX_VALUE
+                } ?: candidates.minByOrNull { stream ->
                     val bitrate = effectiveBitrate(stream)
                     if (bitrate > 0) bitrate else Int.MAX_VALUE
                 }
