@@ -13,6 +13,7 @@ class PlayHistoryService {
   static const _vibeStateKey = 'saved_vibe_state';
   static const _vibeQueueKey = 'saved_vibe_queue';
   static const _vibeQueueIndexKey = 'saved_vibe_queue_index';
+  static const _pendingPlaylistKey = 'saved_pending_playlist';
 
   Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
 
@@ -254,6 +255,40 @@ class PlayHistoryService {
     final playlists = List<Map<String, dynamic>>.from(jsonDecode(raw));
     playlists.removeWhere((pl) => pl['id'] == id);
     await p.setString(_playlistsKey, jsonEncode(playlists));
+  }
+
+  /// Persists the in-progress search playlist (name + songs + liked count)
+  /// so the liked-threshold tracking survives app restarts. Cleared once the
+  /// playlist is saved (or the user starts a non-search playback).
+  Future<void> savePendingPlaylist(String name, List<Song> songs, int likedCount) async {
+    final p = await _prefs;
+    await p.setString(_pendingPlaylistKey, jsonEncode({
+      'name': name,
+      'likedCount': likedCount,
+      'songs': songs.map(_songToMap).toList(),
+    }));
+  }
+
+  Future<({String name, List<Song> songs, int likedCount})?> loadPendingPlaylist() async {
+    final p = await _prefs;
+    final raw = p.getString(_pendingPlaylistKey);
+    if (raw == null) return null;
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final songs = (map['songs'] as List).map((s) => Song.fromJson(Map<String, dynamic>.from(s))).toList();
+      return (
+        name: map['name'] as String,
+        songs: songs,
+        likedCount: (map['likedCount'] as num?)?.toInt() ?? 0,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearPendingPlaylist() async {
+    final p = await _prefs;
+    await p.remove(_pendingPlaylistKey);
   }
 
   Future<void> saveQueue(List<Song> queue, int currentIndex) async {

@@ -18,7 +18,8 @@ import 'login_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final YouTubeService? youtubeService;
-  const HomeScreen({super.key, this.youtubeService});
+  final bool isActive;
+  const HomeScreen({super.key, this.youtubeService, this.isActive = true});
 
   @override
   _HomeScreenState createState() => _HomeScreenState();
@@ -38,6 +39,25 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _youtubeService = widget.youtubeService ?? YouTubeService();
     _loadWithCache();
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The Home tab lives inside a PageView, so it stays mounted while the
+    // user is on Search/Library. Reload the recently-played playlists when
+    // the tab becomes visible again — a search session may have saved one
+    // in the meantime.
+    if (widget.isActive && !oldWidget.isActive) {
+      _reloadPlaylists();
+    }
+  }
+
+  Future<void> _reloadPlaylists() async {
+    final playlists = await context.read<MusicPlayerProvider>().loadPlaylists();
+    if (mounted && playlists.length != recentPlaylists.length) {
+      setState(() => recentPlaylists = playlists);
+    }
   }
 
   Future<void> _loadWithCache() async {

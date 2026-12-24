@@ -404,6 +404,16 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         _pendingMix.addAll(savedPendingMix);
       }
 
+      // Restore the in-progress search playlist so its liked-threshold
+      // tracking survives app restarts (it used to be memory-only, so any
+      // restart silently dropped it and the playlist was never saved).
+      final savedPendingPlaylist = await _historyService.loadPendingPlaylist();
+      if (savedPendingPlaylist != null && savedPendingPlaylist.songs.isNotEmpty) {
+        _pendingPlaylistName = savedPendingPlaylist.name;
+        _pendingPlaylistSongs = savedPendingPlaylist.songs;
+        _pendingPlaylistLikedCount = savedPendingPlaylist.likedCount;
+      }
+
       if (_pendingSong != null) {
         final song = _pendingSong!;
         final q = _pendingQueue;
@@ -773,9 +783,11 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           // _markPendingPlaylistLiked / _checkPendingPlaylistThreshold).
           _pendingPlaylistName = searchQuery;
           _pendingPlaylistSongs = [song];
+          unawaited(_historyService.savePendingPlaylist(searchQuery, [song], 0));
         } else {
           _pendingPlaylistName = null;
           _pendingPlaylistSongs = null;
+          unawaited(_historyService.clearPendingPlaylist());
         }
         _pendingPlaylistLikedCount = 0;
         _normalQueue = [song];
@@ -1277,6 +1289,15 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     final next = _pendingMix.removeAt(0);
     _normalQueue.add(next);
     _normalIndex = _normalQueue.length - 1;
+    // Track it as part of the pending search playlist so the
+    // liked-threshold check (_checkPendingPlaylistThreshold) can actually
+    // fire — without this, _pendingPlaylistSongs stayed at just the seed
+    // song and the playlist was never saved to Recently Played.
+    _pendingPlaylistSongs?.add(next);
+    if (_pendingPlaylistSongs != null && _pendingPlaylistName != null) {
+      unawaited(_historyService.savePendingPlaylist(
+        _pendingPlaylistName!, _pendingPlaylistSongs!, _pendingPlaylistLikedCount));
+    }
     _historyService.saveQueue(_normalQueue, _normalIndex);
     await _historyService.savePendingMix(_pendingMix);
     _updateAudioHandlerQueue();
@@ -1721,9 +1742,13 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   final Set<String> _usedSeedQueries = {};
 
   void _markPendingPlaylistLiked(Song song, int listenedSeconds) {
-    if (_pendingPlaylistSongs == null || _pendingPlaylistName == null) return;
+    if (_pendingPlaylistSongs == null || _pendingPlaylistName == null) {
+      return;
+    }
     final isSuggested = _pendingPlaylistSongs!.skip(1).any((s) => s.id == song.id);
-    if (!isSuggested) return;
+    if (!isSuggested) {
+      return;
+    }
     final durationSeconds = song.duration.inSeconds;
     final isLiked = durationSeconds >= 360
         ? listenedSeconds >= 180
@@ -1740,6 +1765,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     if (suggested.isEmpty) return;
     if (_pendingPlaylistLikedCount / suggested.length >= 0.3) {
       _historyService.savePlaylist(_pendingPlaylistName!, _pendingPlaylistSongs!);
+      unawaited(_historyService.clearPendingPlaylist());
       _pendingPlaylistName = null;
       _pendingPlaylistSongs = null;
     }

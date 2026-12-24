@@ -202,7 +202,7 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
     _pageController = PageController(initialPage: 0);
     _screens = [
-      HomeScreen(youtubeService: widget.youtubeService),
+      HomeScreen(youtubeService: widget.youtubeService, isActive: _currentIndex == 0),
       SearchScreen(youtubeService: widget.youtubeService),
       LibraryScreen(),
     ];
