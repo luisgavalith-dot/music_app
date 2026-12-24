@@ -111,7 +111,9 @@ class WebViewPlayerService : Service() {
                 cacheMode = WebSettings.LOAD_DEFAULT
                 allowFileAccess = false
                 allowContentAccess = false
-                userAgentString = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                // Keep the stock WebView UA. A forced UA (old Android 10 / Chrome 120)
+                // gets selected by YouTube stream protection: playback errors (onError 5)
+                // and stops at ~44 s. Native WebView UA is not gated (RiPlay #558 report).
                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             }
             webViewClient = WebViewClient()

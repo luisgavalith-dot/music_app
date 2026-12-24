@@ -249,6 +249,7 @@ class YouTubeWebPlayer {
         case 'error':
           final code = data['code'] as int?;
           final message = data['message'] as String? ?? 'Unknown error (code: $code)';
+          debugPrint('[YouTubeWebPlayer] error code=$code message=$message');
           _state = YtWebPlayerState.error;
           _stateController.add(YtWebPlayerState.error);
           _errorController.add('$code:$message'); // format: "code:message"
