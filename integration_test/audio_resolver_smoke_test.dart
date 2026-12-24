@@ -6,6 +6,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:music_app/models/music_models.dart';
 import 'package:music_app/providers/download_manager.dart';
 import 'package:music_app/services/audio_stream_resolver.dart';
+import 'package:music_app/services/chunked_audio_downloader.dart';
 import 'package:music_app/services/download_service.dart';
 
 /// Real-device smoke test for the NewPipeExtractor method channel.
@@ -41,6 +42,7 @@ void main() {
     );
     final manager = DownloadManager(
       resolver: AndroidAudioStreamResolver(),
+      chunkedDownloader: MethodChannelChunkedAudioDownloader(),
       maxConcurrent: 1,
       retryDelay: const Duration(milliseconds: 200),
     );

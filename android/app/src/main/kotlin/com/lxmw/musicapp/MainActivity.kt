@@ -10,6 +10,8 @@ import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
 import com.pichillilorenzo.flutter_inappwebview_android.InAppWebViewFlutterPlugin
 import com.lxmw.musicapp.audio.AudioResolverException
+import com.lxmw.musicapp.audio.ChunkedAudioDownloader
+import com.lxmw.musicapp.audio.ChunkedDownloadException
 import com.lxmw.musicapp.audio.YoutubeAudioResolver
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -20,7 +22,11 @@ class MainActivity : AudioServiceActivity() {
 
     private var youtubeChannel: MethodChannel? = null
     private val audioResolver = YoutubeAudioResolver()
-    private val audioResolverExecutor = Executors.newSingleThreadExecutor()
+    // Resolve up to 3 songs concurrently (OfflineTune resolves inside each
+    // concurrent download task; a single-thread executor serialised them).
+    private val audioResolverExecutor = Executors.newFixedThreadPool(3)
+    private val chunkedAudioDownloader = ChunkedAudioDownloader()
+    private val chunkedDownloadExecutor = Executors.newCachedThreadPool()
 
     companion object {
         @Volatile private var eventChannel: MethodChannel? = null
@@ -158,6 +164,65 @@ class MainActivity : AudioServiceActivity() {
                     }
                 }
             }
+
+        // === On-device chunked audio downloader ===
+        // Keeps transfers fast: 1 MiB byte ranges fetched in parallel over
+        // OkHttp (HTTP/2) and written at their offsets via FileChannel.
+        val downloadChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.lxmw.musicapp/audio_download",
+        )
+        downloadChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "downloadAudio" -> {
+                    val id = call.argument<String>("id")
+                    val url = call.argument<String>("url")
+                    val path = call.argument<String>("path")
+                    if (id.isNullOrBlank() || url.isNullOrBlank() || path.isNullOrBlank()) {
+                        result.error("INVALID_ARGUMENT", "id, url and path are required", null)
+                        return@setMethodCallHandler
+                    }
+                    chunkedDownloadExecutor.execute {
+                        try {
+                            val total = chunkedAudioDownloader.download(
+                                id = id,
+                                url = url,
+                                destinationPath = path,
+                                onProgress = { received, totalBytes ->
+                                    runOnUiThread {
+                                        downloadChannel.invokeMethod(
+                                            "downloadProgress",
+                                            mapOf(
+                                                "id" to id,
+                                                "received" to received,
+                                                "total" to totalBytes,
+                                            ),
+                                        )
+                                    }
+                                },
+                            )
+                            runOnUiThread { result.success(total) }
+                        } catch (e: ChunkedDownloadException) {
+                            runOnUiThread { result.error(e.code, e.message, null) }
+                        } catch (e: Throwable) {
+                            runOnUiThread {
+                                result.error(
+                                    "DOWNLOAD_FAILED",
+                                    e.message ?: "Download failed",
+                                    null,
+                                )
+                            }
+                        }
+                    }
+                }
+                "cancelAudioDownload" -> {
+                    val id = call.argument<String>("id")
+                    if (!id.isNullOrBlank()) chunkedAudioDownloader.cancel(id)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
     // ── Service ───────────────────────────────────────────────────────────
@@ -231,6 +296,7 @@ class MainActivity : AudioServiceActivity() {
     override fun onDestroy() {
         setEventChannel(null)
         audioResolverExecutor.shutdownNow()
+        chunkedDownloadExecutor.shutdownNow()
         super.onDestroy()
     }
 }

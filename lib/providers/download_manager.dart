@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/music_models.dart';
 import '../services/audio_stream_resolver.dart';
+import '../services/chunked_audio_downloader.dart';
 import '../services/download_service.dart';
 import '../utils/logger.dart';
 
@@ -107,6 +109,7 @@ class DownloadManager extends ChangeNotifier {
   static const _qualityKey = 'download_quality_v1';
 
   final AudioStreamResolver _resolver;
+  final ChunkedAudioDownloader? _chunkedDownloader;
   final DownloadService _storage;
   final http.Client Function() _clientFactory;
   final int maxConcurrent;
@@ -141,12 +144,14 @@ class DownloadManager extends ChangeNotifier {
 
   DownloadManager({
     AudioStreamResolver? resolver,
+    ChunkedAudioDownloader? chunkedDownloader,
     DownloadService? storage,
     http.Client Function()? clientFactory,
     DownloadSyncCallback? syncCallback,
     this.maxConcurrent = 3,
     this.retryDelay = const Duration(milliseconds: 500),
   })  : _resolver = resolver ?? AndroidAudioStreamResolver(),
+        _chunkedDownloader = chunkedDownloader,
         _storage = storage ?? DownloadService(),
         _clientFactory = clientFactory ?? http.Client.new,
         onSync = syncCallback;
@@ -349,6 +354,101 @@ class DownloadManager extends ChangeNotifier {
 
   Future<void> _downloadStream(
       DownloadTask task, ResolvedAudioStream stream) async {
+    final nativeDownloader = _chunkedDownloader;
+    if (nativeDownloader != null) {
+      await _downloadStreamChunked(task, stream, nativeDownloader);
+    } else {
+      await _downloadStreamDart(task, stream);
+    }
+  }
+
+  /// Native Android transfer: 1 MiB ranges, 4 parallel requests, OkHttp.
+  Future<void> _downloadStreamChunked(
+    DownloadTask task,
+    ResolvedAudioStream stream,
+    ChunkedAudioDownloader downloader,
+  ) async {
+    final id = task.song.id;
+    final song = task.song;
+    final partFile = await _storage.getPartialFile(song);
+
+    // Chunked transfers write ranges at random offsets, so a partial file
+    // cannot be resumed by its length. Always start a fresh transfer.
+    if (await partFile.exists()) {
+      await partFile.delete();
+    }
+
+    task.status = DownloadStatus.downloading;
+    task.received = 0;
+    task.total = 0;
+    task.error = null;
+    _notifyNow();
+
+    int total;
+    try {
+      total = await downloader.download(
+        id: id,
+        url: stream.url,
+        filePath: partFile.path,
+        onProgress: (received, totalBytes) {
+          if (_cancelRequested.contains(id)) return;
+          task.received = received;
+          if (totalBytes > 0) task.total = totalBytes;
+          _notifyProgress();
+        },
+      );
+    } on PlatformException catch (e) {
+      if (e.code == 'CANCELLED') {
+        throw const _CancelledDownload();
+      }
+      if (e.code == 'RANGE_UNSUPPORTED') {
+        // Server ignored Range requests: fall back to a plain Dart download.
+        await _downloadStreamDart(task, stream);
+        return;
+      }
+      throw _RetryableDownload('${e.code}: ${e.message ?? e.code}');
+    } on MissingPluginException {
+      await _downloadStreamDart(task, stream);
+      return;
+    } catch (e) {
+      if (_cancelRequested.contains(id)) throw const _CancelledDownload();
+      rethrow;
+    }
+
+    if (_cancelRequested.contains(id)) throw const _CancelledDownload();
+    if (total < 1024) {
+      throw const _RetryableDownload('Downloaded file was too small');
+    }
+    if (!await partFile.exists()) {
+      throw const _RetryableDownload('Downloaded file was missing');
+    }
+    final actual = await partFile.length();
+    if (actual != total) {
+      throw _RetryableDownload('Incomplete download ($actual of $total bytes)');
+    }
+
+    final finalFile = await _storage.getDownloadFile(song);
+    if (await finalFile.exists()) await finalFile.delete();
+    await partFile.rename(finalFile.path);
+    await _storage.saveDownloadedMeta(song, finalFile.path);
+    _downloadedIds.add(id);
+
+    task.status = DownloadStatus.completed;
+    task.received = total;
+    task.total = total;
+    task.error = null;
+    _notifyNow();
+    await _persistTasks();
+    try {
+      onSync?.call(song, true);
+    } catch (e) {
+      rlog('[DownloadManager] sync callback failed: $e');
+    }
+  }
+
+  /// Single-stream Dart transfer (used on non-Android and as fallback).
+  Future<void> _downloadStreamDart(
+      DownloadTask task, ResolvedAudioStream stream) async {
     final id = task.song.id;
     final song = task.song;
     final partFile = await _storage.getPartialFile(song);
@@ -476,6 +576,7 @@ class DownloadManager extends ChangeNotifier {
     }
 
     _activeClients[songId]?.close();
+    await _chunkedDownloader?.cancel(songId);
   }
 
   Future<void> cancelAll() async {
