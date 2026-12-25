@@ -165,6 +165,45 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
 
+        // === Share song file as a plain document ===
+        // share_plus's FileProvider reports the MIME from the file extension
+        // (.m4a -> audio/mp4) and WhatsApp trusts that over the intent type,
+        // so songs arrived as audio notes. We build the ACTION_SEND intent
+        // ourselves through ShareDocumentProvider, which always reports
+        // application/octet-stream.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.lxmw.musicapp/share")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "shareFile") {
+                    val path = call.argument<String>("path")
+                    val text = call.argument<String>("text")
+                    if (path == null) {
+                        result.error("INVALID_ARGUMENT", "path is required", null)
+                        return@setMethodCallHandler
+                    }
+                    val file = File(path)
+                    if (!file.exists()) {
+                        result.error("NOT_FOUND", "File not found: $path", null)
+                        return@setMethodCallHandler
+                    }
+                    val uri = FileProvider.getUriForFile(
+                        this,
+                        "${applicationContext.packageName}.sharedocprovider",
+                        file,
+                    )
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/octet-stream"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        if (!text.isNullOrBlank()) putExtra(Intent.EXTRA_TEXT, text)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    val chooser = Intent.createChooser(sendIntent, null).apply {
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(chooser)
+                    result.success(null)
+                } else result.notImplemented()
+            }
+
         // === On-device chunked audio downloader ===
         // Keeps transfers fast: 1 MiB byte ranges fetched in parallel over
         // OkHttp (HTTP/2) and written at their offsets via FileChannel.

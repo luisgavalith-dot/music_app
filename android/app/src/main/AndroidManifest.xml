@@ -61,6 +61,18 @@
                 android:resource="@xml/file_provider_paths" />
         </provider>
 
+        <!-- Serves shared song files with a generic MIME type so messengers
+             (WhatsApp) show them as documents, not audio notes. -->
+        <provider
+            android:name="com.lxmw.musicapp.ShareDocumentProvider"
+            android:authorities="${applicationId}.sharedocprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_document_paths" />
+        </provider>
+
         <service android:name="com.ryanheise.audioservice.AudioService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="true"

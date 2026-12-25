@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/music_models.dart';
 import '../models/user_profile.dart';
 import '../models/vibe.dart';
+import 'pending_playlist_tracker.dart';
 import '../services/audio_handler.dart';
 import '../services/play_history_service.dart';
 import '../services/download_service.dart';
@@ -408,10 +409,12 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       // tracking survives app restarts (it used to be memory-only, so any
       // restart silently dropped it and the playlist was never saved).
       final savedPendingPlaylist = await _historyService.loadPendingPlaylist();
-      if (savedPendingPlaylist != null && savedPendingPlaylist.songs.isNotEmpty) {
-        _pendingPlaylistName = savedPendingPlaylist.name;
-        _pendingPlaylistSongs = savedPendingPlaylist.songs;
-        _pendingPlaylistLikedCount = savedPendingPlaylist.likedCount;
+      if (savedPendingPlaylist != null) {
+        _pendingPlaylist.restore(
+          savedPendingPlaylist.name,
+          savedPendingPlaylist.songs,
+          savedPendingPlaylist.likedCount,
+        );
       }
 
       if (_pendingSong != null) {
@@ -780,16 +783,11 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           // Search-initiated playback: remember the query as a pending
           // playlist so it can be saved to Recently Played once the
           // auto-generated suggestions prove engaging (see
-          // _markPendingPlaylistLiked / _checkPendingPlaylistThreshold).
-          _pendingPlaylistName = searchQuery;
-          _pendingPlaylistSongs = [song];
-          unawaited(_historyService.savePendingPlaylist(searchQuery, [song], 0));
+          // PendingPlaylistTracker).
+          _pendingPlaylist.arm(searchQuery, song);
         } else {
-          _pendingPlaylistName = null;
-          _pendingPlaylistSongs = null;
-          unawaited(_historyService.clearPendingPlaylist());
+          _pendingPlaylist.clear();
         }
-        _pendingPlaylistLikedCount = 0;
         _normalQueue = [song];
         _normalIndex = 0;
         _isSeeding = false;
@@ -1075,9 +1073,9 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   bool _isSeeding = false;
   bool _isHandlingStreamFailure = false;
   int _consecutiveFailures = 0;
-  String? _pendingPlaylistName;
-  List<Song>? _pendingPlaylistSongs;
-  int _pendingPlaylistLikedCount = 0;
+  late final PendingPlaylistTracker _pendingPlaylist = PendingPlaylistTracker(
+    store: _PendingPlaylistStoreAdapter(_historyService),
+  );
   String? _errorMessage;
   String? _lastCompletedSongId;
 
@@ -1290,14 +1288,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     _normalQueue.add(next);
     _normalIndex = _normalQueue.length - 1;
     // Track it as part of the pending search playlist so the
-    // liked-threshold check (_checkPendingPlaylistThreshold) can actually
-    // fire — without this, _pendingPlaylistSongs stayed at just the seed
-    // song and the playlist was never saved to Recently Played.
-    _pendingPlaylistSongs?.add(next);
-    if (_pendingPlaylistSongs != null && _pendingPlaylistName != null) {
-      unawaited(_historyService.savePendingPlaylist(
-        _pendingPlaylistName!, _pendingPlaylistSongs!, _pendingPlaylistLikedCount));
-    }
+    // liked-threshold check can actually fire — without this, the tracked
+    // songs stayed at just the seed song and the playlist was never saved
+    // to Recently Played.
+    _pendingPlaylist.trackSuggested(next);
     _historyService.saveQueue(_normalQueue, _normalIndex);
     await _historyService.savePendingMix(_pendingMix);
     _updateAudioHandlerQueue();
@@ -1488,7 +1482,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         );
         _normalQueue.add(candidate);
         _normalIndex = _normalQueue.length - 1;
-        _pendingPlaylistSongs?.add(candidate);
+        _pendingPlaylist.trackSuggested(candidate);
         _updateAudioHandlerQueue();
         playSong(candidate, fromQueue: true);
         return;
@@ -1504,12 +1498,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           _usedSeedQueries.add(query);
           final songs = await _youtubeService.searchByQuery(query, maxResults: 20);
           _addToQueue(songs, _currentSong!.id);
-          if (_pendingPlaylistSongs != null) {
-            final existing = _pendingPlaylistSongs!.map((s) => s.id).toSet();
-            _pendingPlaylistSongs!.addAll(
-              songs.where((s) => !existing.contains(s.id)).take(5),
-            );
-          }
+          _pendingPlaylist.trackSuggestedAll(songs);
           final currentQueue = queue;
           final index = currentIndex;
           if (currentQueue.isNotEmpty && index < currentQueue.length - 1) {
@@ -1533,7 +1522,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           _normalQueue.add(suggestions.first);
           _normalIndex = _normalQueue.length - 1;
         }
-        _pendingPlaylistSongs?.add(suggestions.first);
+        _pendingPlaylist.trackSuggested(suggestions.first);
         _updateAudioHandlerQueue();
         playSong(suggestions.first);
       }
@@ -1742,33 +1731,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   final Set<String> _usedSeedQueries = {};
 
   void _markPendingPlaylistLiked(Song song, int listenedSeconds) {
-    if (_pendingPlaylistSongs == null || _pendingPlaylistName == null) {
-      return;
-    }
-    final isSuggested = _pendingPlaylistSongs!.skip(1).any((s) => s.id == song.id);
-    if (!isSuggested) {
-      return;
-    }
-    final durationSeconds = song.duration.inSeconds;
-    final isLiked = durationSeconds >= 360
-        ? listenedSeconds >= 180
-        : listenedSeconds >= durationSeconds * 0.5;
-    if (isLiked) {
-      _pendingPlaylistLikedCount++;
-      _checkPendingPlaylistThreshold();
-    }
-  }
-
-  void _checkPendingPlaylistThreshold() {
-    if (_pendingPlaylistSongs == null || _pendingPlaylistName == null) return;
-    final suggested = _pendingPlaylistSongs!.skip(1).toList();
-    if (suggested.isEmpty) return;
-    if (_pendingPlaylistLikedCount / suggested.length >= 0.3) {
-      _historyService.savePlaylist(_pendingPlaylistName!, _pendingPlaylistSongs!);
-      unawaited(_historyService.clearPendingPlaylist());
-      _pendingPlaylistName = null;
-      _pendingPlaylistSongs = null;
-    }
+    _pendingPlaylist.markLiked(song, listenedSeconds);
   }
 
   void _updateAudioHandlerQueue() {
@@ -1804,3 +1767,22 @@ const List<Vibe> availableVibes = [
     ],
   ),
 ];
+
+/// Adapts [PlayHistoryService] to the [PendingPlaylistStore] seam so the
+/// tracker logic stays decoupled from SharedPreferences.
+class _PendingPlaylistStoreAdapter implements PendingPlaylistStore {
+  _PendingPlaylistStoreAdapter(this._history);
+
+  final PlayHistoryService _history;
+
+  @override
+  Future<void> save(String name, List<Song> songs, int likedCount) =>
+      _history.savePendingPlaylist(name, songs, likedCount);
+
+  @override
+  Future<void> clear() => _history.clearPendingPlaylist();
+
+  @override
+  Future<void> savePlaylist(String name, List<Song> songs) =>
+      _history.savePlaylist(name, songs);
+}
