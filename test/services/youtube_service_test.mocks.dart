@@ -3,20 +3,20 @@
 // Do not manually edit this file.
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-import 'dart:async' as _i7;
-import 'dart:convert' as _i9;
-import 'dart:typed_data' as _i10;
+import 'dart:async' as _i8;
+import 'dart:convert' as _i10;
+import 'dart:typed_data' as _i11;
 
 import 'package:http/http.dart' as _i3;
 import 'package:mockito/mockito.dart' as _i1;
-import 'package:mockito/src/dummies.dart' as _i8;
+import 'package:mockito/src/dummies.dart' as _i9;
 import 'package:music_app/models/music_models.dart' as _i4;
 import 'package:music_app/models/user_profile.dart' as _i13;
 import 'package:music_app/models/vibe.dart' as _i12;
-import 'package:music_app/services/gemini_service.dart' as _i5;
+import 'package:music_app/services/gemini_service.dart' as _i6;
 import 'package:music_app/services/music_metadata_service.dart' as _i14;
-import 'package:music_app/services/music_server_service.dart' as _i11;
-import 'package:music_app/services/youtube_service.dart' as _i6;
+import 'package:music_app/services/music_server_service.dart' as _i5;
+import 'package:music_app/services/youtube_service.dart' as _i7;
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' as _i2;
 
 // ignore_for_file: type=lint
@@ -76,8 +76,9 @@ class _FakeMusicSearchResult_3 extends _i1.SmartFake
         );
 }
 
-class _FakeSongInfo_4 extends _i1.SmartFake implements _i5.SongInfo {
-  _FakeSongInfo_4(
+class _FakeNextSongsResult_4 extends _i1.SmartFake
+    implements _i5.NextSongsResult {
+  _FakeNextSongsResult_4(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -86,8 +87,18 @@ class _FakeSongInfo_4 extends _i1.SmartFake implements _i5.SongInfo {
         );
 }
 
-class _FakeSong_5 extends _i1.SmartFake implements _i4.Song {
-  _FakeSong_5(
+class _FakeSongInfo_5 extends _i1.SmartFake implements _i6.SongInfo {
+  _FakeSongInfo_5(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeSong_6 extends _i1.SmartFake implements _i4.Song {
+  _FakeSong_6(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -99,13 +110,13 @@ class _FakeSong_5 extends _i1.SmartFake implements _i4.Song {
 /// A class which mocks [YoutubeGateway].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockYoutubeGateway extends _i1.Mock implements _i6.YoutubeGateway {
+class MockYoutubeGateway extends _i1.Mock implements _i7.YoutubeGateway {
   MockYoutubeGateway() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i7.Future<List<_i2.Video>> search(
+  _i8.Future<List<_i2.Video>> search(
     String? query, {
     int? limit = 5,
   }) =>
@@ -115,41 +126,41 @@ class MockYoutubeGateway extends _i1.Mock implements _i6.YoutubeGateway {
           [query],
           {#limit: limit},
         ),
-        returnValue: _i7.Future<List<_i2.Video>>.value(<_i2.Video>[]),
-      ) as _i7.Future<List<_i2.Video>>);
+        returnValue: _i8.Future<List<_i2.Video>>.value(<_i2.Video>[]),
+      ) as _i8.Future<List<_i2.Video>>);
 
   @override
-  _i7.Future<String> getAudioUrl(String? videoId) => (super.noSuchMethod(
+  _i8.Future<String> getAudioUrl(String? videoId) => (super.noSuchMethod(
         Invocation.method(
           #getAudioUrl,
           [videoId],
         ),
-        returnValue: _i7.Future<String>.value(_i8.dummyValue<String>(
+        returnValue: _i8.Future<String>.value(_i9.dummyValue<String>(
           this,
           Invocation.method(
             #getAudioUrl,
             [videoId],
           ),
         )),
-      ) as _i7.Future<String>);
+      ) as _i8.Future<String>);
 
   @override
-  _i7.Future<_i2.Video> getVideo(String? videoId) => (super.noSuchMethod(
+  _i8.Future<_i2.Video> getVideo(String? videoId) => (super.noSuchMethod(
         Invocation.method(
           #getVideo,
           [videoId],
         ),
-        returnValue: _i7.Future<_i2.Video>.value(_FakeVideo_0(
+        returnValue: _i8.Future<_i2.Video>.value(_FakeVideo_0(
           this,
           Invocation.method(
             #getVideo,
             [videoId],
           ),
         )),
-      ) as _i7.Future<_i2.Video>);
+      ) as _i8.Future<_i2.Video>);
 
   @override
-  _i7.Future<
+  _i8.Future<
       ({String playlistTitle, List<_i2.Video> videos})> getPlaylistVideos(
           String? playlistId) =>
       (super.noSuchMethod(
@@ -158,8 +169,8 @@ class MockYoutubeGateway extends _i1.Mock implements _i6.YoutubeGateway {
           [playlistId],
         ),
         returnValue:
-            _i7.Future<({String playlistTitle, List<_i2.Video> videos})>.value((
-          playlistTitle: _i8.dummyValue<String>(
+            _i8.Future<({String playlistTitle, List<_i2.Video> videos})>.value((
+          playlistTitle: _i9.dummyValue<String>(
             this,
             Invocation.method(
               #getPlaylistVideos,
@@ -168,7 +179,7 @@ class MockYoutubeGateway extends _i1.Mock implements _i6.YoutubeGateway {
           ),
           videos: <_i2.Video>[]
         )),
-      ) as _i7.Future<({String playlistTitle, List<_i2.Video> videos})>);
+      ) as _i8.Future<({String playlistTitle, List<_i2.Video> videos})>);
 }
 
 /// A class which mocks [Client].
@@ -180,7 +191,7 @@ class MockClient extends _i1.Mock implements _i3.Client {
   }
 
   @override
-  _i7.Future<_i3.Response> head(
+  _i8.Future<_i3.Response> head(
     Uri? url, {
     Map<String, String>? headers,
   }) =>
@@ -190,7 +201,7 @@ class MockClient extends _i1.Mock implements _i3.Client {
           [url],
           {#headers: headers},
         ),
-        returnValue: _i7.Future<_i3.Response>.value(_FakeResponse_1(
+        returnValue: _i8.Future<_i3.Response>.value(_FakeResponse_1(
           this,
           Invocation.method(
             #head,
@@ -198,10 +209,10 @@ class MockClient extends _i1.Mock implements _i3.Client {
             {#headers: headers},
           ),
         )),
-      ) as _i7.Future<_i3.Response>);
+      ) as _i8.Future<_i3.Response>);
 
   @override
-  _i7.Future<_i3.Response> get(
+  _i8.Future<_i3.Response> get(
     Uri? url, {
     Map<String, String>? headers,
   }) =>
@@ -211,7 +222,7 @@ class MockClient extends _i1.Mock implements _i3.Client {
           [url],
           {#headers: headers},
         ),
-        returnValue: _i7.Future<_i3.Response>.value(_FakeResponse_1(
+        returnValue: _i8.Future<_i3.Response>.value(_FakeResponse_1(
           this,
           Invocation.method(
             #get,
@@ -219,14 +230,14 @@ class MockClient extends _i1.Mock implements _i3.Client {
             {#headers: headers},
           ),
         )),
-      ) as _i7.Future<_i3.Response>);
+      ) as _i8.Future<_i3.Response>);
 
   @override
-  _i7.Future<_i3.Response> post(
+  _i8.Future<_i3.Response> post(
     Uri? url, {
     Map<String, String>? headers,
     Object? body,
-    _i9.Encoding? encoding,
+    _i10.Encoding? encoding,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -238,7 +249,7 @@ class MockClient extends _i1.Mock implements _i3.Client {
             #encoding: encoding,
           },
         ),
-        returnValue: _i7.Future<_i3.Response>.value(_FakeResponse_1(
+        returnValue: _i8.Future<_i3.Response>.value(_FakeResponse_1(
           this,
           Invocation.method(
             #post,
@@ -250,14 +261,14 @@ class MockClient extends _i1.Mock implements _i3.Client {
             },
           ),
         )),
-      ) as _i7.Future<_i3.Response>);
+      ) as _i8.Future<_i3.Response>);
 
   @override
-  _i7.Future<_i3.Response> put(
+  _i8.Future<_i3.Response> put(
     Uri? url, {
     Map<String, String>? headers,
     Object? body,
-    _i9.Encoding? encoding,
+    _i10.Encoding? encoding,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -269,7 +280,7 @@ class MockClient extends _i1.Mock implements _i3.Client {
             #encoding: encoding,
           },
         ),
-        returnValue: _i7.Future<_i3.Response>.value(_FakeResponse_1(
+        returnValue: _i8.Future<_i3.Response>.value(_FakeResponse_1(
           this,
           Invocation.method(
             #put,
@@ -281,14 +292,14 @@ class MockClient extends _i1.Mock implements _i3.Client {
             },
           ),
         )),
-      ) as _i7.Future<_i3.Response>);
+      ) as _i8.Future<_i3.Response>);
 
   @override
-  _i7.Future<_i3.Response> patch(
+  _i8.Future<_i3.Response> patch(
     Uri? url, {
     Map<String, String>? headers,
     Object? body,
-    _i9.Encoding? encoding,
+    _i10.Encoding? encoding,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -300,7 +311,7 @@ class MockClient extends _i1.Mock implements _i3.Client {
             #encoding: encoding,
           },
         ),
-        returnValue: _i7.Future<_i3.Response>.value(_FakeResponse_1(
+        returnValue: _i8.Future<_i3.Response>.value(_FakeResponse_1(
           this,
           Invocation.method(
             #patch,
@@ -312,14 +323,14 @@ class MockClient extends _i1.Mock implements _i3.Client {
             },
           ),
         )),
-      ) as _i7.Future<_i3.Response>);
+      ) as _i8.Future<_i3.Response>);
 
   @override
-  _i7.Future<_i3.Response> delete(
+  _i8.Future<_i3.Response> delete(
     Uri? url, {
     Map<String, String>? headers,
     Object? body,
-    _i9.Encoding? encoding,
+    _i10.Encoding? encoding,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -331,7 +342,7 @@ class MockClient extends _i1.Mock implements _i3.Client {
             #encoding: encoding,
           },
         ),
-        returnValue: _i7.Future<_i3.Response>.value(_FakeResponse_1(
+        returnValue: _i8.Future<_i3.Response>.value(_FakeResponse_1(
           this,
           Invocation.method(
             #delete,
@@ -343,10 +354,10 @@ class MockClient extends _i1.Mock implements _i3.Client {
             },
           ),
         )),
-      ) as _i7.Future<_i3.Response>);
+      ) as _i8.Future<_i3.Response>);
 
   @override
-  _i7.Future<String> read(
+  _i8.Future<String> read(
     Uri? url, {
     Map<String, String>? headers,
   }) =>
@@ -356,7 +367,7 @@ class MockClient extends _i1.Mock implements _i3.Client {
           [url],
           {#headers: headers},
         ),
-        returnValue: _i7.Future<String>.value(_i8.dummyValue<String>(
+        returnValue: _i8.Future<String>.value(_i9.dummyValue<String>(
           this,
           Invocation.method(
             #read,
@@ -364,10 +375,10 @@ class MockClient extends _i1.Mock implements _i3.Client {
             {#headers: headers},
           ),
         )),
-      ) as _i7.Future<String>);
+      ) as _i8.Future<String>);
 
   @override
-  _i7.Future<_i10.Uint8List> readBytes(
+  _i8.Future<_i11.Uint8List> readBytes(
     Uri? url, {
     Map<String, String>? headers,
   }) =>
@@ -377,25 +388,25 @@ class MockClient extends _i1.Mock implements _i3.Client {
           [url],
           {#headers: headers},
         ),
-        returnValue: _i7.Future<_i10.Uint8List>.value(_i10.Uint8List(0)),
-      ) as _i7.Future<_i10.Uint8List>);
+        returnValue: _i8.Future<_i11.Uint8List>.value(_i11.Uint8List(0)),
+      ) as _i8.Future<_i11.Uint8List>);
 
   @override
-  _i7.Future<_i3.StreamedResponse> send(_i3.BaseRequest? request) =>
+  _i8.Future<_i3.StreamedResponse> send(_i3.BaseRequest? request) =>
       (super.noSuchMethod(
         Invocation.method(
           #send,
           [request],
         ),
         returnValue:
-            _i7.Future<_i3.StreamedResponse>.value(_FakeStreamedResponse_2(
+            _i8.Future<_i3.StreamedResponse>.value(_FakeStreamedResponse_2(
           this,
           Invocation.method(
             #send,
             [request],
           ),
         )),
-      ) as _i7.Future<_i3.StreamedResponse>);
+      ) as _i8.Future<_i3.StreamedResponse>);
 
   @override
   void close() => super.noSuchMethod(
@@ -411,7 +422,7 @@ class MockClient extends _i1.Mock implements _i3.Client {
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockMusicServerService extends _i1.Mock
-    implements _i11.MusicServerService {
+    implements _i5.MusicServerService {
   MockMusicServerService() {
     _i1.throwOnMissingStub(this);
   }
@@ -419,14 +430,14 @@ class MockMusicServerService extends _i1.Mock
   @override
   String get baseUrl => (super.noSuchMethod(
         Invocation.getter(#baseUrl),
-        returnValue: _i8.dummyValue<String>(
+        returnValue: _i9.dummyValue<String>(
           this,
           Invocation.getter(#baseUrl),
         ),
       ) as String);
 
   @override
-  _i7.Future<_i4.MusicSearchResult> searchSongs(
+  _i8.Future<_i4.MusicSearchResult> searchSongs(
     String? query, {
     bool? force = false,
   }) =>
@@ -437,7 +448,7 @@ class MockMusicServerService extends _i1.Mock
           {#force: force},
         ),
         returnValue:
-            _i7.Future<_i4.MusicSearchResult>.value(_FakeMusicSearchResult_3(
+            _i8.Future<_i4.MusicSearchResult>.value(_FakeMusicSearchResult_3(
           this,
           Invocation.method(
             #searchSongs,
@@ -445,10 +456,10 @@ class MockMusicServerService extends _i1.Mock
             {#force: force},
           ),
         )),
-      ) as _i7.Future<_i4.MusicSearchResult>);
+      ) as _i8.Future<_i4.MusicSearchResult>);
 
   @override
-  _i7.Future<List<_i4.Song>> getTrending({
+  _i8.Future<List<_i4.Song>> getTrending({
     int? limit = 20,
     List<String>? genres = const [],
   }) =>
@@ -461,53 +472,53 @@ class MockMusicServerService extends _i1.Mock
             #genres: genres,
           },
         ),
-        returnValue: _i7.Future<List<_i4.Song>>.value(<_i4.Song>[]),
-      ) as _i7.Future<List<_i4.Song>>);
+        returnValue: _i8.Future<List<_i4.Song>>.value(<_i4.Song>[]),
+      ) as _i8.Future<List<_i4.Song>>);
 
   @override
-  _i7.Future<List<_i4.Song>> getCachedTrending() => (super.noSuchMethod(
+  _i8.Future<List<_i4.Song>> getCachedTrending() => (super.noSuchMethod(
         Invocation.method(
           #getCachedTrending,
           [],
         ),
-        returnValue: _i7.Future<List<_i4.Song>>.value(<_i4.Song>[]),
-      ) as _i7.Future<List<_i4.Song>>);
+        returnValue: _i8.Future<List<_i4.Song>>.value(<_i4.Song>[]),
+      ) as _i8.Future<List<_i4.Song>>);
 
   @override
-  _i7.Future<List<String>> getSearchSuggestions() => (super.noSuchMethod(
+  _i8.Future<List<String>> getSearchSuggestions() => (super.noSuchMethod(
         Invocation.method(
           #getSearchSuggestions,
           [],
         ),
-        returnValue: _i7.Future<List<String>>.value(<String>[]),
-      ) as _i7.Future<List<String>>);
+        returnValue: _i8.Future<List<String>>.value(<String>[]),
+      ) as _i8.Future<List<String>>);
 
   @override
-  _i7.Future<List<String>> getCachedSearchSuggestions() => (super.noSuchMethod(
+  _i8.Future<List<String>> getCachedSearchSuggestions() => (super.noSuchMethod(
         Invocation.method(
           #getCachedSearchSuggestions,
           [],
         ),
-        returnValue: _i7.Future<List<String>>.value(<String>[]),
-      ) as _i7.Future<List<String>>);
+        returnValue: _i8.Future<List<String>>.value(<String>[]),
+      ) as _i8.Future<List<String>>);
 
   @override
-  _i7.Future<String> getStreamUrl(String? videoId) => (super.noSuchMethod(
+  _i8.Future<String> getStreamUrl(String? videoId) => (super.noSuchMethod(
         Invocation.method(
           #getStreamUrl,
           [videoId],
         ),
-        returnValue: _i7.Future<String>.value(_i8.dummyValue<String>(
+        returnValue: _i8.Future<String>.value(_i9.dummyValue<String>(
           this,
           Invocation.method(
             #getStreamUrl,
             [videoId],
           ),
         )),
-      ) as _i7.Future<String>);
+      ) as _i8.Future<String>);
 
   @override
-  _i7.Future<void> pushStreamUrl(
+  _i8.Future<void> pushStreamUrl(
     String? id,
     String? streamUrl, {
     bool? isMix = false,
@@ -521,12 +532,12 @@ class MockMusicServerService extends _i1.Mock
           ],
           {#isMix: isMix},
         ),
-        returnValue: _i7.Future<void>.value(),
-        returnValueForMissingStub: _i7.Future<void>.value(),
-      ) as _i7.Future<void>);
+        returnValue: _i8.Future<void>.value(),
+        returnValueForMissingStub: _i8.Future<void>.value(),
+      ) as _i8.Future<void>);
 
   @override
-  _i7.Future<List<_i4.Song>> generatePlaylist(
+  _i8.Future<List<_i4.Song>> generatePlaylist(
     String? id, {
     int? limit = 30,
     String? search,
@@ -542,11 +553,11 @@ class MockMusicServerService extends _i1.Mock
             #genreFirst: genreFirst,
           },
         ),
-        returnValue: _i7.Future<List<_i4.Song>>.value(<_i4.Song>[]),
-      ) as _i7.Future<List<_i4.Song>>);
+        returnValue: _i8.Future<List<_i4.Song>>.value(<_i4.Song>[]),
+      ) as _i8.Future<List<_i4.Song>>);
 
   @override
-  _i7.Future<List<_i4.Song>> getRelatedSongs(
+  _i8.Future<List<_i4.Song>> getRelatedSongs(
     String? videoId, {
     int? limit = 25,
   }) =>
@@ -556,29 +567,79 @@ class MockMusicServerService extends _i1.Mock
           [videoId],
           {#limit: limit},
         ),
-        returnValue: _i7.Future<List<_i4.Song>>.value(<_i4.Song>[]),
-      ) as _i7.Future<List<_i4.Song>>);
+        returnValue: _i8.Future<List<_i4.Song>>.value(<_i4.Song>[]),
+      ) as _i8.Future<List<_i4.Song>>);
 
   @override
-  _i7.Future<List<_i12.Vibe>> getVibes() => (super.noSuchMethod(
+  _i8.Future<_i5.NextSongsResult> getNextSongs(
+    String? videoId, {
+    List<String>? excludeIds = const [],
+    int? limit = 15,
+    int? minDurationSeconds = 60,
+    int? maxDurationSeconds = 600,
+    int? maxPerArtist = 2,
+    String? seedTitle,
+    String? seedArtist,
+    List<String>? seedGenres,
+    int? seedReleaseYear,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getNextSongs,
+          [videoId],
+          {
+            #excludeIds: excludeIds,
+            #limit: limit,
+            #minDurationSeconds: minDurationSeconds,
+            #maxDurationSeconds: maxDurationSeconds,
+            #maxPerArtist: maxPerArtist,
+            #seedTitle: seedTitle,
+            #seedArtist: seedArtist,
+            #seedGenres: seedGenres,
+            #seedReleaseYear: seedReleaseYear,
+          },
+        ),
+        returnValue:
+            _i8.Future<_i5.NextSongsResult>.value(_FakeNextSongsResult_4(
+          this,
+          Invocation.method(
+            #getNextSongs,
+            [videoId],
+            {
+              #excludeIds: excludeIds,
+              #limit: limit,
+              #minDurationSeconds: minDurationSeconds,
+              #maxDurationSeconds: maxDurationSeconds,
+              #maxPerArtist: maxPerArtist,
+              #seedTitle: seedTitle,
+              #seedArtist: seedArtist,
+              #seedGenres: seedGenres,
+              #seedReleaseYear: seedReleaseYear,
+            },
+          ),
+        )),
+      ) as _i8.Future<_i5.NextSongsResult>);
+
+  @override
+  _i8.Future<List<_i12.Vibe>> getVibes() => (super.noSuchMethod(
         Invocation.method(
           #getVibes,
           [],
         ),
-        returnValue: _i7.Future<List<_i12.Vibe>>.value(<_i12.Vibe>[]),
-      ) as _i7.Future<List<_i12.Vibe>>);
+        returnValue: _i8.Future<List<_i12.Vibe>>.value(<_i12.Vibe>[]),
+      ) as _i8.Future<List<_i12.Vibe>>);
 
   @override
-  _i7.Future<List<_i12.Vibe>> getCachedVibes() => (super.noSuchMethod(
+  _i8.Future<List<_i12.Vibe>> getCachedVibes() => (super.noSuchMethod(
         Invocation.method(
           #getCachedVibes,
           [],
         ),
-        returnValue: _i7.Future<List<_i12.Vibe>>.value(<_i12.Vibe>[]),
-      ) as _i7.Future<List<_i12.Vibe>>);
+        returnValue: _i8.Future<List<_i12.Vibe>>.value(<_i12.Vibe>[]),
+      ) as _i8.Future<List<_i12.Vibe>>);
 
   @override
-  _i7.Future<List<_i4.Song>> fetchAIVibe({
+  _i8.Future<List<_i4.Song>> fetchAIVibe({
     required String? vibeId,
     String? subCategoryId,
     required _i13.UserProfile? profile,
@@ -593,52 +654,52 @@ class MockMusicServerService extends _i1.Mock
             #profile: profile,
           },
         ),
-        returnValue: _i7.Future<List<_i4.Song>>.value(<_i4.Song>[]),
-      ) as _i7.Future<List<_i4.Song>>);
+        returnValue: _i8.Future<List<_i4.Song>>.value(<_i4.Song>[]),
+      ) as _i8.Future<List<_i4.Song>>);
 
   @override
-  _i7.Future<_i4.Song?> findAlternative(String? videoId) => (super.noSuchMethod(
+  _i8.Future<_i4.Song?> findAlternative(String? videoId) => (super.noSuchMethod(
         Invocation.method(
           #findAlternative,
           [videoId],
         ),
-        returnValue: _i7.Future<_i4.Song?>.value(),
-      ) as _i7.Future<_i4.Song?>);
+        returnValue: _i8.Future<_i4.Song?>.value(),
+      ) as _i8.Future<_i4.Song?>);
 }
 
 /// A class which mocks [GeminiService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGeminiService extends _i1.Mock implements _i5.GeminiService {
+class MockGeminiService extends _i1.Mock implements _i6.GeminiService {
   MockGeminiService() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i7.Future<_i5.SongMetadata?> getSongMetadata(String? videoTitle) =>
+  _i8.Future<_i6.SongMetadata?> getSongMetadata(String? videoTitle) =>
       (super.noSuchMethod(
         Invocation.method(
           #getSongMetadata,
           [videoTitle],
         ),
-        returnValue: _i7.Future<_i5.SongMetadata?>.value(),
-      ) as _i7.Future<_i5.SongMetadata?>);
+        returnValue: _i8.Future<_i6.SongMetadata?>.value(),
+      ) as _i8.Future<_i6.SongMetadata?>);
 
   @override
-  _i7.Future<_i5.SongInfo> extractSongInfo(String? rawTitle) =>
+  _i8.Future<_i6.SongInfo> extractSongInfo(String? rawTitle) =>
       (super.noSuchMethod(
         Invocation.method(
           #extractSongInfo,
           [rawTitle],
         ),
-        returnValue: _i7.Future<_i5.SongInfo>.value(_FakeSongInfo_4(
+        returnValue: _i8.Future<_i6.SongInfo>.value(_FakeSongInfo_5(
           this,
           Invocation.method(
             #extractSongInfo,
             [rawTitle],
           ),
         )),
-      ) as _i7.Future<_i5.SongInfo>);
+      ) as _i8.Future<_i6.SongInfo>);
 }
 
 /// A class which mocks [MusicMetadataService].
@@ -651,27 +712,27 @@ class MockMusicMetadataService extends _i1.Mock
   }
 
   @override
-  _i7.Future<_i4.Song> enrichIfNeeded(_i4.Song? song) => (super.noSuchMethod(
+  _i8.Future<_i4.Song> enrichIfNeeded(_i4.Song? song) => (super.noSuchMethod(
         Invocation.method(
           #enrichIfNeeded,
           [song],
         ),
-        returnValue: _i7.Future<_i4.Song>.value(_FakeSong_5(
+        returnValue: _i8.Future<_i4.Song>.value(_FakeSong_6(
           this,
           Invocation.method(
             #enrichIfNeeded,
             [song],
           ),
         )),
-      ) as _i7.Future<_i4.Song>);
+      ) as _i8.Future<_i4.Song>);
 
   @override
-  _i7.Future<_i5.SongMetadata?> getSongMetadata(String? rawTitle) =>
+  _i8.Future<_i6.SongMetadata?> getSongMetadata(String? rawTitle) =>
       (super.noSuchMethod(
         Invocation.method(
           #getSongMetadata,
           [rawTitle],
         ),
-        returnValue: _i7.Future<_i5.SongMetadata?>.value(),
-      ) as _i7.Future<_i5.SongMetadata?>);
+        returnValue: _i8.Future<_i6.SongMetadata?>.value(),
+      ) as _i8.Future<_i6.SongMetadata?>);
 }
