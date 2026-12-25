@@ -83,3 +83,9 @@ lib/generated_plugin_registrant.dart
 
 # API Keys (if added later)
 lib/config/api_config.dart
+
+# Coda agent workspace
+.coda/
+
+# Android build output at module level
+android/build/

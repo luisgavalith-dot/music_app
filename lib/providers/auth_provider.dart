@@ -7,14 +7,34 @@ import '../services/api_service.dart';
 
 // TODO: Replace with FirebaseAuth.instance.currentUser?.getIdToken() once Firebase is set up
 class AuthProvider extends ChangeNotifier {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
-  final ApiService _api = ApiService();
+  final FirebaseAuth _auth;
+  final GoogleSignIn _googleSignIn;
+  final ApiService _api;
 
+  /// Dependencies are injectable so tests can supply mocks instead of
+  /// touching the real Firebase/Google plugins (which require platform
+  /// channels that are unavailable in widget tests).
   // TEMP DEBUG BYPASS: fake signed-in state so all flows (download, sync UI,
   // admin tools) can be exercised without Firebase OAuth configured locally.
   // NOT FOR COMMIT — revert to false / remove before shipping.
-  static const bool debugBypassAuth = true;
+  // Instance field (not const) so tests can disable it and exercise the real
+  // sign-in path against mocked Firebase/Google dependencies.
+  final bool debugBypassAuth;
+
+  AuthProvider({
+    FirebaseAuth? auth,
+    GoogleSignIn? googleSignIn,
+    ApiService? api,
+    this.debugBypassAuth = true,
+  })  : _auth = auth ?? FirebaseAuth.instance,
+        _googleSignIn = googleSignIn ?? GoogleSignIn(),
+        _api = api ?? ApiService() {
+    _loadCachedPermissions();
+    _auth.authStateChanges().listen((u) async {
+      if (u != null) await _refreshPermissions();
+      notifyListeners();
+    });
+  }
 
   User? get user => _auth.currentUser;
   bool get isSignedIn => debugBypassAuth || user != null;
@@ -29,14 +49,6 @@ class AuthProvider extends ChangeNotifier {
   bool get canDownload => debugBypassAuth || hasPermission('offline_play');
   bool get hasSuggestedPlaylists =>
       debugBypassAuth || hasPermission('suggest_playlists');
-
-  AuthProvider() {
-    _loadCachedPermissions();
-    _auth.authStateChanges().listen((u) async {
-      if (u != null) await _refreshPermissions();
-      notifyListeners();
-    });
-  }
 
   Future<void> _loadCachedPermissions() async {
     final prefs = await SharedPreferences.getInstance();
