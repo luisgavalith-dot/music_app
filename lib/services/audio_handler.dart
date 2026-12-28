@@ -19,7 +19,6 @@ class AudioPlayerHandler extends BaseAudioHandler {
 
   bool _usingWebView = false;
   String? _currentVideoId;
-  MediaItem? _currentItem;
   StreamSubscription? _webStateSub;
   StreamSubscription? _webPlayingSub;
   StreamSubscription? _webErrorSub;
@@ -281,7 +280,6 @@ class AudioPlayerHandler extends BaseAudioHandler {
       _usingWebView = true;
       _optimisticPlaying = false;
       _currentVideoId = videoId;
-      _currentItem = item;
       try { await _player.stop(); } catch (_) {}
       mediaItem.add(item);
       // Park the WebView in the overlay window — a covered WebView makes

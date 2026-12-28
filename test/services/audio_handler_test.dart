@@ -6,7 +6,6 @@ import 'package:just_audio/just_audio.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
-import 'package:music_app/models/music_models.dart';
 import 'package:music_app/services/audio_handler.dart';
 
 import 'audio_handler_test.mocks.dart';
@@ -19,7 +18,7 @@ void main() {
   // Minimal stubs required by AudioPlayerHandler._init() — the handler now
   // subscribes to position/duration/playing streams to merge them with the
   // WebView player streams, so all must be stubbed.
-  void _stubPlayerStreams() {
+  void stubPlayerStreams() {
     when(mockPlayer.playbackEventStream).thenAnswer(
       (_) => const Stream.empty(),
     );
@@ -39,20 +38,9 @@ void main() {
 
   setUp(() {
     mockPlayer = MockAudioPlayer();
-    _stubPlayerStreams();
+    stubPlayerStreams();
     handler = AudioPlayerHandler(player: mockPlayer);
   });
-
-  Song _song({String id = 's1', String audioUrl = 'https://audio.example.com/a.mp4'}) => Song(
-        id: id,
-        title: 'Title',
-        artist: 'Artist',
-        album: 'Album',
-        imageUrl: 'https://img.example.com/thumb.jpg',
-        audioUrl: audioUrl,
-        originalName: 'Original Title',
-        duration: const Duration(seconds: 200),
-      );
 
   group('AudioPlayerHandler.play', () {
     test('delegates to AudioPlayer.play()', () async {

@@ -28,7 +28,7 @@ void main() {
     'YQHsXMglC9A', 'fJ9rUzIMcZQ', 'hT_nvWreIhg', 'CevxZvSJLk8',
   ];
 
-  Video _fakeVideo({
+  Video fakeVideo({
     String? id,
     String title = 'Test Song',
     String author = 'Test Artist',
@@ -79,7 +79,7 @@ void main() {
 
   group('YouTubeService.searchSongs', () {
     test('returns songs mapped from gateway results', () async {
-      final videos = List.generate(3, (i) => _fakeVideo(id: ids[i], title: 'Song $i'));
+      final videos = List.generate(3, (i) => fakeVideo(id: ids[i], title: 'Song $i'));
       when(mockGateway.search(any, limit: anyNamed('limit')))
           .thenAnswer((_) async => videos);
 
@@ -100,7 +100,7 @@ void main() {
     });
 
     test('maps video fields to Song correctly', () async {
-      final video = _fakeVideo(
+      final video = fakeVideo(
           id: 'dQw4w9WgXcQ', title: 'My Song', author: 'My Artist', duration: const Duration(seconds: 180));
       when(mockGateway.search(any, limit: anyNamed('limit')))
           .thenAnswer((_) async => [video]);
@@ -146,7 +146,7 @@ void main() {
 
   group('YouTubeService.getTrendingMusic', () {
     test('returns up to 2 songs', () async {
-      final videos = List.generate(2, (i) => _fakeVideo(id: ids[i], title: 'Song $i - Artist $i'));
+      final videos = List.generate(2, (i) => fakeVideo(id: ids[i], title: 'Song $i - Artist $i'));
       when(mockGateway.search(any, limit: anyNamed('limit')))
           .thenAnswer((_) async => videos);
 
@@ -167,7 +167,7 @@ void main() {
 
   group('YouTubeService.getPlaylistSongs', () {
     test('maps playlist videos to songs with playlist title as album', () async {
-      final videos = [_fakeVideo(id: 'jNQXAC9IVRw', title: 'Track 1')];
+      final videos = [fakeVideo(id: 'jNQXAC9IVRw', title: 'Track 1')];
       when(mockGateway.getPlaylistVideos('PLxxx')).thenAnswer(
           (_) async => (playlistTitle: 'My Playlist', videos: videos));
 
@@ -218,10 +218,10 @@ void main() {
 
   group('YouTubeService.getSuggestedSongs', () {
     test('skips first result and returns up to maxResults songs', () async {
-      final sourceVideo = _fakeVideo(id: 'dQw4w9WgXcQ', title: 'Source', author: 'Artist');
+      final sourceVideo = fakeVideo(id: 'dQw4w9WgXcQ', title: 'Source', author: 'Artist');
       when(mockGateway.getVideo('dQw4w9WgXcQ')).thenAnswer((_) async => sourceVideo);
 
-      final searchVideos = List.generate(4, (i) => _fakeVideo(id: ids[i], title: 'Result $i'));
+      final searchVideos = List.generate(4, (i) => fakeVideo(id: ids[i], title: 'Result $i'));
       when(mockGateway.search(any, limit: anyNamed('limit')))
           .thenAnswer((_) async => searchVideos);
 

@@ -37,7 +37,7 @@ class LastFmService {
     }
   }
 
-  /// Get top tracks for an artist — replaces "<artist> best songs" YouTube search
+  /// Get top tracks for an artist — replaces "\<artist> best songs" YouTube search
   Future<List<({String title, String artist, String imageUrl})>> searchTracks(String query, {int limit = 20}) async {
     final data = await _get('track.search', {'track': query, 'limit': '$limit'});
     if (data == null) return [];

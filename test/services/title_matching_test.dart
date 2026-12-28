@@ -58,7 +58,7 @@ String stripArtistFromTitle(String title, String artist) {
 
 bool titlesMatch(String a, String b) {
   if (a.isEmpty || b.isEmpty) return false;
-  final normalize = (String s) =>
+  String normalize(String s) =>
       s.toLowerCase().replaceAll(RegExp(r'[^\w\sáéíóúñü]'), '').trim();
   final na = normalize(a);
   final nb = normalize(b);

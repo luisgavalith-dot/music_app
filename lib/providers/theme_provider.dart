@@ -25,7 +25,7 @@ class ThemeProvider extends ChangeNotifier {
     _isAdaptive = false;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_themeKey, color.value);
+    await prefs.setInt(_themeKey, color.toARGB32());
     await prefs.setBool(_adaptiveKey, false);
   }
 
@@ -71,7 +71,7 @@ class ThemeProvider extends ChangeNotifier {
         .withSaturation(newSaturation)
         .toColor();
 
-    if (_accentColor.value != adjustedColor.value) {
+    if (_accentColor.toARGB32() != adjustedColor.toARGB32()) {
       _accentColor = adjustedColor;
       notifyListeners();
     }

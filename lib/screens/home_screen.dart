@@ -22,7 +22,7 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.youtubeService, this.isActive = true});
 
   @override
-  _HomeScreenState createState() => _HomeScreenState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
@@ -63,6 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadWithCache() async {
     final cached = await _history.loadCachedTrending();
     final cachedSuggested = await _history.loadCachedSuggested();
+    if (!mounted) return;
     final playlists = await context.read<MusicPlayerProvider>().loadPlaylists();
     if (mounted) {
       setState(() {
@@ -494,7 +495,8 @@ class _ProfileAndThemeSheet extends StatelessWidget {
                     itemCount: ThemeProvider.premiumPalette.length,
                     itemBuilder: (context, i) {
                       final c = ThemeProvider.premiumPalette[i];
-                      final isSelected = theme.accentColor.value == c.value;
+                      final isSelected =
+                          theme.accentColor.toARGB32() == c.toARGB32();
                       return GestureDetector(
                         onTap: () {
                           HapticFeedback.selectionClick();

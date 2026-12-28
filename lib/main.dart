@@ -186,7 +186,7 @@ class MainScreen extends StatefulWidget {
   const MainScreen({super.key, this.youtubeService});
 
   @override
-  _MainScreenState createState() => _MainScreenState();
+  State<MainScreen> createState() => _MainScreenState();
 }
 
 class _MainScreenState extends State<MainScreen> {

@@ -795,9 +795,6 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         }
         _normalQueue = [song];
         _normalIndex = 0;
-        _isSeeding = false;
-        _pendingSeedQueries = [];
-        _usedSeedQueries.clear();
       }
       _historyService.saveQueue(_normalQueue, _normalIndex);
     }
@@ -927,16 +924,24 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     if (_isFastModeActive) {
       final song = _vibeQueue.removeAt(oldIndex);
       _vibeQueue.insert(newIndex, song);
-      if (_vibeIndex == oldIndex) _vibeIndex = newIndex;
-      else if (oldIndex < _vibeIndex && newIndex >= _vibeIndex) _vibeIndex--;
-      else if (oldIndex > _vibeIndex && newIndex <= _vibeIndex) _vibeIndex++;
+      if (_vibeIndex == oldIndex) {
+        _vibeIndex = newIndex;
+      } else if (oldIndex < _vibeIndex && newIndex >= _vibeIndex) {
+        _vibeIndex--;
+      } else if (oldIndex > _vibeIndex && newIndex <= _vibeIndex) {
+        _vibeIndex++;
+      }
       _historyService.saveVibeQueue(_vibeQueue, _vibeIndex);
     } else {
       final song = _normalQueue.removeAt(oldIndex);
       _normalQueue.insert(newIndex, song);
-      if (_normalIndex == oldIndex) _normalIndex = newIndex;
-      else if (oldIndex < _normalIndex && newIndex >= _normalIndex) _normalIndex--;
-      else if (oldIndex > _normalIndex && newIndex <= _normalIndex) _normalIndex++;
+      if (_normalIndex == oldIndex) {
+        _normalIndex = newIndex;
+      } else if (oldIndex < _normalIndex && newIndex >= _normalIndex) {
+        _normalIndex--;
+      } else if (oldIndex > _normalIndex && newIndex <= _normalIndex) {
+        _normalIndex++;
+      }
       _historyService.saveQueue(_normalQueue, _normalIndex);
     }
     _updateAudioHandlerQueue();
@@ -1075,7 +1080,6 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     notifyListeners();
   }
 
-  bool _isSeeding = false;
   bool _isHandlingStreamFailure = false;
   int _consecutiveFailures = 0;
   late final PendingPlaylistTracker _pendingPlaylist = PendingPlaylistTracker(
@@ -1084,30 +1088,6 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   String? _errorMessage;
   String? _lastCompletedSongId;
 
-  void _addToQueue(List<Song> songs, String excludeId) {
-    final currentQueue = queue;
-    final existing = currentQueue.map((s) => s.id).toSet();
-    final toAdd = songs.where((s) =>
-      s.id != excludeId &&
-      !existing.contains(s.id)
-    ).toList();
-    
-    if (toAdd.isNotEmpty) {
-      if (_isFastModeActive) {
-        _vibeQueue.addAll(toAdd);
-        _historyService.saveVibeQueue(_vibeQueue, _vibeIndex);
-      } else {
-        _normalQueue.addAll(toAdd);
-        _historyService.saveQueue(_normalQueue, _normalIndex);
-      }
-      
-      if (toAdd.first.audioUrl.isEmpty) {
-        _youtubeService.getAudioUrl(toAdd.first.id).then((url) => toAdd.first.audioUrl = url);
-      }
-      _updateAudioHandlerQueue();
-      notifyListeners();
-    }
-  }
 
   @override
   Future<void> pause() async {
@@ -1319,229 +1299,6 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     }
   }
 
-  /// Called when a playlist finishes. Fetches suggested songs based on the
-  /// last song played and continues playback.
-  void _startGenreRadio(List<Song> completedQueue) {
-    Future.microtask(() => _startGenreRadioAsync(completedQueue));
-  }
-
-  Future<void> _startGenreRadioAsync(List<Song> completedQueue) async {
-    rlog('[GenreRadio] playlist finished — ${completedQueue.length} songs, '
-        'first: "${completedQueue.first.title}", last: "${completedQueue.last.title}"');
-
-    final seed = completedQueue.last;
-    rlog('[GenreRadio] seed (last song): "${seed.title}" (${seed.artist}) '
-        'videoId=${seed.id} genres=${seed.genres}');
-
-    final playedIds = completedQueue.map((s) => s.id).toSet();
-    final playedArtists = completedQueue
-        .map((s) => s.artist.toLowerCase().trim())
-        .where((a) => a.isNotEmpty)
-        .toSet();
-    final queueGenres = <String>{};
-    for (final s in completedQueue) {
-      queueGenres.addAll(s.genres.map((g) => g.toLowerCase().trim()).where((g) => g.isNotEmpty));
-    }
-
-    // Combine offline (downloaded) and online (server/YouTube) suggestions.
-    final offlineMatches = <Song>[];
-    List<Song> onlineMatches = [];
-
-    await Future.wait([
-      // Offline branch: downloaded songs matching the queue's taste.
-      _pickOfflineNextSongs(completedQueue, limit: 12).then((m) => offlineMatches.addAll(m)),
-
-      // Online branch: server related songs / genre playlist.
-      _fetchOnlineNextSongs(seed, playedIds, playedArtists, limit: 12).then((m) {
-        onlineMatches = m;
-      }),
-    ]);
-
-    // Merge: offline first (prioritize local), then online, deduped by id.
-    final combined = <Song>[];
-    final seen = <String>{};
-    void addIfNew(Song s) {
-      if (playedIds.contains(s.id) || seen.contains(s.id)) return;
-      seen.add(s.id);
-      combined.add(s);
-    }
-    for (final s in offlineMatches) addIfNew(s);
-    for (final s in onlineMatches) addIfNew(s);
-
-    if (combined.isEmpty) {
-      rlog('[GenreRadio] no offline or online matches, falling back to _fetchAndPlaySuggestion');
-      _fetchAndPlaySuggestion();
-      return;
-    }
-
-    combined.shuffle();
-    final label = 'mix (${offlineMatches.length} offline + ${onlineMatches.length} online)';
-    _genreRadioLabel = label;
-
-    // Append after the completed playlist so prev button still works.
-    _normalQueue = [...completedQueue, ...combined];
-    _normalIndex = completedQueue.length;
-    _historyService.saveQueue(_normalQueue, _normalIndex);
-    _updateAudioHandlerQueue();
-    notifyListeners();
-
-    rlog('[GenreRadio] $label — ${combined.length} songs queued, '
-        'queue total: ${_normalQueue.length}, starting "${combined.first.title}" '
-        'by ${combined.first.artist}');
-
-    await playSong(combined.first, queue: _normalQueue, fromQueue: true);
-  }
-
-  /// Online next songs: server related songs (Gemini+Last.fm+Firestore) or
-  /// genre playlist fallback. Excludes anything in [playedIds]/[playedArtists].
-  Future<List<Song>> _fetchOnlineNextSongs(
-    Song seed,
-    Set<String> playedIds,
-    Set<String> playedArtists, {
-    int limit = 12,
-  }) async {
-    List<Song> suggested = [];
-    try {
-      suggested = await _serverService.getRelatedSongs(seed.id, limit: 25);
-      rlog('[GenreRadio] related (Up Next) returned ${suggested.length} songs');
-    } catch (e) {
-      rlog('[GenreRadio] related call failed: $e');
-    }
-
-    if (suggested.isEmpty) {
-      final serverId = seed.serverId.isNotEmpty ? seed.serverId : seed.id;
-      rlog('[GenreRadio] no related results — falling back to genreFirst playlist for $serverId');
-      suggested = await _serverService.generatePlaylist(serverId, limit: 25, genreFirst: true);
-      rlog('[GenreRadio] fallback returned ${suggested.length} songs');
-    }
-
-    final fresh = suggested.where((s) =>
-        !playedIds.contains(s.id) &&
-        !playedArtists.contains(s.artist.toLowerCase().trim())
-    ).toList();
-    rlog('[GenreRadio] after played/artist filter: ${fresh.length} songs '
-        '(${suggested.length - fresh.length} filtered out)');
-
-    // Last resort: allow same-artist related songs rather than nothing.
-    if (fresh.isEmpty) {
-      final unfiltered = suggested.where((s) => !playedIds.contains(s.id)).toList();
-      rlog('[GenreRadio] same-artist filter left nothing — using ${unfiltered.length} unfiltered');
-      return unfiltered.take(limit).toList();
-    }
-
-    return fresh.take(limit).toList();
-  }
-
-  /// Offline next songs: downloaded tracks that match the finished playlist's
-  /// taste (same artist or same genre). Returns up to [limit] songs, excluding
-  /// anything already in [completedQueue].
-  Future<List<Song>> _pickOfflineNextSongs(List<Song> completedQueue, {int limit = 10}) async {
-    final downloaded = await _downloadService.getDownloadedSongs();
-    if (downloaded.isEmpty) return [];
-
-    final playedIds = completedQueue.map((s) => s.id).toSet();
-    final playedArtists = completedQueue
-        .map((s) => s.artist.toLowerCase().trim())
-        .where((a) => a.isNotEmpty)
-        .toSet();
-    final queueGenres = <String>{};
-    for (final s in completedQueue) {
-      queueGenres.addAll(s.genres.map((g) => g.toLowerCase().trim()).where((g) => g.isNotEmpty));
-    }
-
-    final matches = <Song>[];
-    for (final s in downloaded) {
-      if (playedIds.contains(s.id)) continue;
-      final artistMatch = playedArtists.contains(s.artist.toLowerCase().trim());
-      final genreMatch = s.genres.any((g) => queueGenres.contains(g.toLowerCase().trim()));
-      if (artistMatch || genreMatch) {
-        matches.add(s);
-      }
-    }
-
-    matches.shuffle();
-    return matches.take(limit).toList();
-  }
-
-  Future<void> _fetchAndPlaySuggestion() async {
-    if (_currentSong == null || _isSeeding) return;
-    if (_isRateLimited) {
-      _audioHandler.pause();
-      notifyListeners();
-      return;
-    }
-
-    // 1. Server-side related songs (Cloud Run IP, InnerTube search) — the
-    //    device IP is flagged by Google bot detection (google_abuse redirects)
-    //    so client-side YouTube search frequently fails now.
-    try {
-      final song = _currentSong!;
-      final serverId = song.serverId.isNotEmpty ? song.serverId : song.id;
-      final related = await _serverService.generatePlaylist(serverId, limit: 10);
-      if (related.isNotEmpty) {
-        // Filter out the current song and already-queued ids
-        final queued = _normalQueue.map((s) => s.id).toSet();
-        final candidate = related.firstWhere(
-          (s) => s.id != song.id && !queued.contains(s.id),
-          orElse: () => related.first,
-        );
-        _normalQueue.add(candidate);
-        _normalIndex = _normalQueue.length - 1;
-        _pendingPlaylist.trackSuggested(candidate);
-        _updateAudioHandlerQueue();
-        playSong(candidate, fromQueue: true);
-        return;
-      }
-    } catch (e) {
-      rlog('[MusicPlayerProvider] server suggestion error: $e');
-    }
-
-    try {
-      if (_pendingSeedQueries.isNotEmpty) {
-        final query = _pendingSeedQueries.removeAt(0);
-        if (!_usedSeedQueries.contains(query)) {
-          _usedSeedQueries.add(query);
-          final songs = await _youtubeService.searchByQuery(query, maxResults: 20);
-          _addToQueue(songs, _currentSong!.id);
-          _pendingPlaylist.trackSuggestedAll(songs);
-          final currentQueue = queue;
-          final index = currentIndex;
-          if (currentQueue.isNotEmpty && index < currentQueue.length - 1) {
-            final nextIndex = index + 1;
-            if (_isFastModeActive) {
-              _vibeIndex = nextIndex;
-            } else {
-              _normalIndex = nextIndex;
-            }
-            playSong(currentQueue[nextIndex]);
-            return;
-          }
-        }
-      }
-      final suggestions = await _youtubeService.getSuggestedSongs(_currentSong!.id, maxResults: 1, knownTitle: _currentSong!.title);
-      if (suggestions.isNotEmpty) {
-        if (_isFastModeActive) {
-          _vibeQueue.add(suggestions.first);
-          _vibeIndex = _vibeQueue.length - 1;
-        } else {
-          _normalQueue.add(suggestions.first);
-          _normalIndex = _normalQueue.length - 1;
-        }
-        _pendingPlaylist.trackSuggested(suggestions.first);
-        _updateAudioHandlerQueue();
-        playSong(suggestions.first);
-      }
-    } on YouTubeRateLimitException {
-      _isRateLimited = true;
-    } catch (e) {
-      rlog('[MusicPlayerProvider] fetchAndPlaySuggestion error: $e');
-    }
-    if (!isPlaying) {
-      _audioHandler.pause();
-      notifyListeners();
-    }
-  }
-
   @override
   void previousSong() {
     if (!_isInitialized) return;
@@ -1734,8 +1491,6 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     super.dispose();
   }
 
-  List<String> _pendingSeedQueries = [];
-  final Set<String> _usedSeedQueries = {};
 
   void _markPendingPlaylistLiked(Song song, int listenedSeconds) {
     _pendingPlaylist.markLiked(song, listenedSeconds);

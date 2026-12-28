@@ -29,7 +29,7 @@ void main() {
 
     expect(await output.exists(), isTrue);
     final len = await output.length();
-    expect(len, greaterThan(100_000), reason: 'decoded PCM suspiciously small');
+    expect(len, greaterThan(100000), reason: 'decoded PCM suspiciously small');
     // 44.1kHz stereo s16le = 4 bytes/frame; 3-min song ≈ 30 MB. Sanity range:
     expect(len, lessThan(200 * 1024 * 1024));
     expect(info.sampleRate, greaterThan(0));

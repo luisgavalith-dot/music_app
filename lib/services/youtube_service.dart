@@ -134,7 +134,7 @@ List<Song> _deduplicateSongs(List<Song> songs) {
     final titlePart = song.title.contains(' - ')
         ? song.title.split(' - ').last.trim().toLowerCase()
         : song.title.toLowerCase();
-    final key = '${titlePart}|${song.artist.toLowerCase()}'
+    final key = '$titlePart|${song.artist.toLowerCase()}'
         .replaceAll(RegExp(r'[^a-z0-9áéíóúñü|]'), '').trim();
     if (!best.containsKey(key) || _titleScore(song.title) > _titleScore(best[key]!.title)) {
       best[key] = song;
@@ -166,7 +166,7 @@ class YouTubeService {
     // New songs from YouTube fallback: derive title/artist from raw title via
     // music metadata APIs (Apple Music → Deezer → MusicBrainz), falling back
     // to Gemini AI, then raw title. Raw title preserved in originalName.
-    final rawTitle = video.title ?? '';
+    final rawTitle = video.title;
 
     String title = rawTitle;
     String artist = '';
