@@ -101,6 +101,35 @@ class PlayHistoryService {
     await _saveSongMetadata(song);
   }
 
+  /// Removes a song from the library: drops its metadata (known_songs) and
+  /// play history. Does NOT touch playlists or downloaded files — callers
+  /// handle those. Returns true if the song was known.
+  Future<bool> removeSongFromLibrary(String songId) async {
+    final p = await _prefs;
+    var removed = false;
+
+    final songsRaw = p.getString(_songsKey);
+    if (songsRaw != null) {
+      final songs = Map<String, dynamic>.from(jsonDecode(songsRaw));
+      if (songs.containsKey(songId)) {
+        songs.remove(songId);
+        await p.setString(_songsKey, jsonEncode(songs));
+        removed = true;
+      }
+    }
+
+    final historyRaw = p.getString(_historyKey);
+    if (historyRaw != null) {
+      final data = Map<String, dynamic>.from(jsonDecode(historyRaw));
+      if (data.containsKey(songId)) {
+        data.remove(songId);
+        await p.setString(_historyKey, jsonEncode(data));
+        removed = true;
+      }
+    }
+    return removed;
+  }
+
   Future<List<Song>> getRecentSongs({int limit = 10}) async {
     final p = await _prefs;
     final songsRaw = p.getString(_songsKey);
@@ -248,13 +277,57 @@ class PlayHistoryService {
     }
   }
 
-  Future<void> deletePlaylist(String id) async {
+  /// Deletes a playlist and cleans up orphaned songs: songs that were only in
+  /// this playlist (not in any remaining playlist) are removed from the
+  /// library metadata and play history. Returns the orphaned songs so the
+  /// caller can also delete their downloaded files.
+  Future<List<Song>> deletePlaylist(String id) async {
     final p = await _prefs;
     final raw = p.getString(_playlistsKey);
-    if (raw == null) return;
+    if (raw == null) return [];
     final playlists = List<Map<String, dynamic>>.from(jsonDecode(raw));
+    Map<String, dynamic> removed = {};
+    for (final pl in playlists) {
+      if (pl['id'] == id) {
+        removed = pl;
+        break;
+      }
+    }
+    if (removed.isEmpty) return [];
     playlists.removeWhere((pl) => pl['id'] == id);
     await p.setString(_playlistsKey, jsonEncode(playlists));
+
+    // Song ids still referenced by any remaining playlist.
+    final keptIds = <String>{};
+    for (final pl in playlists) {
+      for (final s in (pl['songs'] as List? ?? [])) {
+        keptIds.add((s as Map<String, dynamic>)['id'] as String);
+      }
+    }
+
+    final removedSongs = ((removed['songs'] as List?) ?? [])
+        .map((s) => Song.fromJson(Map<String, dynamic>.from(s as Map)))
+        .toList();
+    final orphans = removedSongs.where((s) => !keptIds.contains(s.id)).toList();
+    if (orphans.isEmpty) return [];
+
+    final orphanIds = orphans.map((s) => s.id).toSet();
+
+    final songsRaw = p.getString(_songsKey);
+    if (songsRaw != null) {
+      final songs = Map<String, dynamic>.from(jsonDecode(songsRaw));
+      songs.removeWhere((songId, _) => orphanIds.contains(songId));
+      await p.setString(_songsKey, jsonEncode(songs));
+    }
+
+    final historyRaw = p.getString(_historyKey);
+    if (historyRaw != null) {
+      final data = Map<String, dynamic>.from(jsonDecode(historyRaw));
+      data.removeWhere((songId, _) => orphanIds.contains(songId));
+      await p.setString(_historyKey, jsonEncode(data));
+    }
+
+    return orphans;
   }
 
   /// Persists the in-progress search playlist (name + songs + liked count)

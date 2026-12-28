@@ -109,7 +109,8 @@ class FakeMusicPlayerProvider extends ChangeNotifier implements MusicPlayerProvi
   @override Future<void> toggleLike(Song song) async {}
   @override Future<List<({Song song, int likedCount, int playCount})>> getMostLiked(List<Song> knownSongs) async => [];
   @override Future<List<Playlist>> loadPlaylists() async => [];
-  @override Future<void> deletePlaylist(String id) async {}
+  @override Future<List<Song>> deletePlaylist(String id) async => [];
+  @override Future<bool> removeSongFromLibrary(String songId) async => false;
   @override Future<void> playFastMode({required String vibeId, String? subCategoryId}) async {}
   @override Future<void> resumeLastVibe() async {}
   @override void exitFastMode() {}

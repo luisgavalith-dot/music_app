@@ -31,7 +31,9 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
   
   bool _offlineOnly = false;
   String _searchQuery = '';
-  SongType? _selectedType; 
+  SongType? _selectedType;
+  final Set<String> _selectedSongIds = {};
+  bool _selectionMode = false;
 
   final List<List<Color>> _genreGradients = [
     [const Color(0xFF8E2DE2), const Color(0xFF4A00E0)], // Purple
@@ -466,25 +468,139 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
       children: [
         _buildTypeFilterChips(),
         _buildDownloadActivitySection(),
-        if (songs.isNotEmpty) ...[
+        if (_selectionMode)
+          _buildSelectionBar(songs)
+        else if (songs.isNotEmpty) ...[
           _buildLibraryStats(songs),
           _buildActionButtons(songs),
         ],
         Expanded(
           child: RefreshIndicator(
             onRefresh: _loadAll,
-            child: songs.isEmpty 
+            child: songs.isEmpty
               ? _buildEmptyState(Icons.music_note_rounded, _l10n.libraryNoTracksFound)
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 120, top: 4),
                   physics: const BouncingScrollPhysics(),
                   itemCount: songs.length,
-                  itemBuilder: (context, i) => AnimatedListItem(index: i, child: SongListTile(song: songs[i], queue: songs)),
+                  itemBuilder: (context, i) {
+                    final song = songs[i];
+                    return AnimatedListItem(
+                      index: i,
+                      child: _selectionMode
+                          ? _buildSelectableSongTile(song, songs)
+                          : SongListTile(song: song, queue: songs),
+                    );
+                  },
                 ),
           ),
         ),
       ],
     );
+  }
+
+  Widget _buildSelectableSongTile(Song song, List<Song> queue) {
+    final isSelected = _selectedSongIds.contains(song.id);
+    return GestureDetector(
+      onTap: () => setState(() {
+        if (isSelected) {
+          _selectedSongIds.remove(song.id);
+          if (_selectedSongIds.isEmpty) _selectionMode = false;
+        } else {
+          _selectedSongIds.add(song.id);
+        }
+      }),
+      onLongPress: () => setState(() {
+        _selectedSongIds.add(song.id);
+        _selectionMode = true;
+      }),
+      child: Container(
+        color: isSelected ? Colors.white.withValues(alpha: 0.08) : null,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            Icon(
+              isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.white24,
+              size: 22,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SongListTile(song: song, queue: queue, showDownload: false),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSelectionBar(List<Song> songs) {
+    final count = _selectedSongIds.length;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Text(
+            '$count selected',
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          const Spacer(),
+          TextButton.icon(
+            onPressed: count == 0 ? null : () => _favoriteSelected(songs),
+            icon: const Icon(Icons.favorite_rounded, size: 18, color: Colors.pink),
+            label: const Text('Favorite', style: TextStyle(color: Colors.pink, fontSize: 13)),
+          ),
+          TextButton.icon(
+            onPressed: count == 0 ? null : () => _deleteSelected(songs),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
+            label: const Text('Delete', style: TextStyle(color: Colors.redAccent, fontSize: 13)),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white54),
+            onPressed: () => setState(() {
+              _selectionMode = false;
+              _selectedSongIds.clear();
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _favoriteSelected(List<Song> songs) async {
+    final provider = context.read<MusicPlayerProvider>();
+    for (final song in songs.where((s) => _selectedSongIds.contains(s.id))) {
+      final liked = await provider.isLiked(song.id);
+      if (!liked) await provider.toggleLike(song);
+    }
+    if (mounted) {
+      setState(() {
+        _selectionMode = false;
+        _selectedSongIds.clear();
+      });
+      await _loadAll();
+    }
+  }
+
+  Future<void> _deleteSelected(List<Song> songs) async {
+    final provider = context.read<MusicPlayerProvider>();
+    final manager = context.read<DownloadManager>();
+    for (final song in songs.where((s) => _selectedSongIds.contains(s.id))) {
+      await provider.removeSongFromLibrary(song.id);
+      await manager.delete(song);
+    }
+    if (mounted) {
+      setState(() {
+        _selectionMode = false;
+        _selectedSongIds.clear();
+      });
+      await _loadAll();
+    }
   }
 
   Widget _buildDownloadActivitySection() {
@@ -1136,9 +1252,16 @@ class _PlaylistDetailSheetState extends State<_PlaylistDetailSheet> {
                   ),
                   const SizedBox(width: 12),
                   IconButton.filled(
-                    onPressed: () {
-                      context.read<MusicPlayerProvider>().deletePlaylist(playlist.id);
-                      Navigator.pop(context);
+                    onPressed: () async {
+                      final provider = context.read<MusicPlayerProvider>();
+                      final manager = context.read<DownloadManager>();
+                      final orphans = await provider.deletePlaylist(playlist.id);
+                      // Orphaned songs leave the library entirely — also
+                      // remove their downloaded files.
+                      for (final song in orphans) {
+                        await manager.delete(song);
+                      }
+                      if (context.mounted) Navigator.pop(context);
                     },
                     icon: const Icon(Icons.delete_outline_rounded, size: 24, color: Colors.redAccent),
                     style: IconButton.styleFrom(

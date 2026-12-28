@@ -70,13 +70,14 @@ abstract class MusicPlayerProvider extends ChangeNotifier {
   Future<List<Song>> getRecentSongs();
   Future<bool> isLiked(String songId);
   Future<void> toggleLike(Song song);
+  Future<bool> removeSongFromLibrary(String songId);
   Future<List<({Song song, int likedCount, int playCount})>> getMostLiked(List<Song> knownSongs);
   Future<void> saveSearch(String query);
   Future<void> deleteSearch(String query);
   Future<List<String>> getSearchHistory();
   Future<void> clearSearchHistory();
   Future<List<Playlist>> loadPlaylists();
-  Future<void> deletePlaylist(String id);
+  Future<List<Song>> deletePlaylist(String id);
   Future<void> refreshVibes();
   String? get errorMessage;
   void clearError();
@@ -1404,6 +1405,13 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   }
 
   @override
+  Future<bool> removeSongFromLibrary(String songId) async {
+    final removed = await _historyService.removeSongFromLibrary(songId);
+    notifyListeners();
+    return removed;
+  }
+
+  @override
   Future<List<({Song song, int likedCount, int playCount})>> getMostLiked(List<Song> knownSongs) =>
       _historyService.getMostLiked(knownSongs);
 
@@ -1432,7 +1440,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   @override
   Future<List<Playlist>> loadPlaylists() => _historyService.loadPlaylists();
   @override
-  Future<void> deletePlaylist(String id) => _historyService.deletePlaylist(id);
+  Future<List<Song>> deletePlaylist(String id) => _historyService.deletePlaylist(id);
   
   @override
   void addSuggestedToQueue(Song song) {
