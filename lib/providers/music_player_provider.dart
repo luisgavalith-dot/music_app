@@ -16,6 +16,7 @@ import '../services/youtube_service.dart' show YouTubeService, YouTubeRateLimitE
 import '../services/music_server_service.dart';
 import '../services/profile_service.dart';
 import '../utils/logger.dart';
+import '../utils/offline_queue_builder.dart';
 import '../services/error_reporting_service.dart';
 import 'auth_provider.dart';
 import 'theme_provider.dart';
@@ -483,6 +484,9 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         }
         song.audioUrl = ''; // force re-fetch
         playSong(song, seekTo: pos, fromQueue: true);
+        // Repopulate the online suggestion panel for the restored song now
+        // that connectivity is back (it failed silently while offline).
+        fetchSuggestions();
       }
     }
   }
@@ -574,30 +578,14 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     final downloaded = await _downloadService.getDownloadedSongs();
     if (downloaded.isEmpty) return;
 
-    final downloadedIds = downloaded.map((s) => s.id).toSet();
     final playlists = await _historyService.loadPlaylists();
-
-    final offlineQueue = <Song>[];
-    final seen = <String>{};
-    for (final pl in playlists) {
-      int count = 0;
-      for (final s in pl.songs) {
-        if (count >= 10) break;
-        if (downloadedIds.contains(s.id) && !seen.contains(s.id) && s.id != stalledSong.id) {
-          seen.add(s.id);
-          offlineQueue.add(s);
-          count++;
-        }
-      }
-    }
-    for (final s in downloaded) {
-      if (!seen.contains(s.id) && s.id != stalledSong.id) {
-        offlineQueue.add(s);
-      }
-    }
+    final offlineQueue = buildOfflineQueue(
+      seed: stalledSong,
+      downloaded: downloaded,
+      playlists: playlists,
+    );
 
     if (offlineQueue.isEmpty) return;
-    offlineQueue.shuffle();
     Future.microtask(() => playSong(offlineQueue.first, queue: offlineQueue));
   }
 
