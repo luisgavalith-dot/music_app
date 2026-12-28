@@ -61,6 +61,29 @@ class MainActivity : AudioServiceActivity() {
                 } else result.notImplemented()
             }
 
+        // === Audio decode (for on-device Whisper transcription) ===
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.lxmw.musicapp/audio_decoder")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "decodeToPcm") {
+                    val input = call.argument<String>("input")
+                    val output = call.argument<String>("output")
+                    if (input.isNullOrBlank() || output.isNullOrBlank()) {
+                        result.error("INVALID_ARGUMENT", "input and output are required", null)
+                        return@setMethodCallHandler
+                    }
+                    Thread {
+                        try {
+                            val info = AudioDecoder.decodeToPcm(input, output)
+                            runOnUiThread { result.success(info) }
+                        } catch (e: Exception) {
+                            runOnUiThread {
+                                result.error("DECODE_FAILED", e.message ?: "Decode failed", null)
+                            }
+                        }
+                    }.start()
+                } else result.notImplemented()
+            }
+
         // === Install APK ===
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.lxmw.musicapp/install")
             .setMethodCallHandler { call, result ->

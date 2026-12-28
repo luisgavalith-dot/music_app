@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/music_models.dart';
 import '../models/transcription_segment.dart';
 import '../utils/logger.dart';
+import 'audio_decoder_service.dart';
 import 'whisper_ffi.dart';
 
 enum WhisperEventType { ready, progress, segment, complete, error }
@@ -32,6 +33,8 @@ class WhisperEvent {
 class _TranscribeIsolateParams {
   final String audioPath;
   final String modelPath;
+  final int sampleRate;
+  final int channels;
   final String language;
   final int threads;
   final SendPort sendPort;
@@ -39,6 +42,8 @@ class _TranscribeIsolateParams {
   _TranscribeIsolateParams({
     required this.audioPath,
     required this.modelPath,
+    required this.sampleRate,
+    required this.channels,
     required this.language,
     required this.threads,
     required this.sendPort,
@@ -191,12 +196,21 @@ class WhisperService {
       return;
     }
 
+    // The stored audio is compressed (.mp4/.m4a AAC). Decode it to raw s16le
+    // PCM on the platform side first — the isolate reads raw samples only.
+    final decodeInfo = await AudioDecoderService().decodeToPcm(
+      inputPath: audioFile.path,
+      outputPath: '${await _cacheDirPath()}/${_cacheKeyForSong(song)}.pcm',
+    );
+
     final receivePort = ReceivePort();
     await Isolate.spawn(
       _transcribeIsolate,
       _TranscribeIsolateParams(
-        audioPath: audioFile.path,
+        audioPath: decodeInfo.path,
         modelPath: _modelPath!,
+        sampleRate: decodeInfo.sampleRate,
+        channels: decodeInfo.channels,
         language: language,
         threads: threads,
         sendPort: receivePort.sendPort,
@@ -211,6 +225,24 @@ class WhisperService {
     }
   }
 
+  /// Linear resample of mono f32 samples from [sourceRate] to 16 kHz
+  /// (whisper's expected rate). Returns the input unchanged when already 16k.
+  static Float32List _resampleTo16kHz(Float32List input, int sourceRate) {
+    const targetRate = 16000;
+    if (sourceRate <= 0 || sourceRate == targetRate) return input;
+    final ratio = targetRate / sourceRate;
+    final outLength = (input.length * ratio).floor();
+    final output = Float32List(outLength);
+    for (var i = 0; i < outLength; i++) {
+      final srcPos = i / ratio;
+      final i0 = srcPos.floor();
+      final i1 = (i0 + 1).clamp(0, input.length - 1);
+      final frac = srcPos - i0;
+      output[i] = input[i0] * (1 - frac) + input[i1] * frac;
+    }
+    return output;
+  }
+
   static void _transcribeIsolate(_TranscribeIsolateParams p) async {
     final send = p.sendPort;
     final segments = <TranscriptionSegment>[];
@@ -220,30 +252,27 @@ class WhisperService {
     }
 
     try {
-      // NOTE: ffmpeg_kit_flutter dependency is required for transcoding
-      // arbitrary audio formats (MP3, M4A, etc.) to 16 kHz mono PCM.
-      // For now, read the file as raw s16le PCM (works for .pcm/.wav files).
-      // Re-add ffmpeg_kit_flutter to pubspec.yaml and uncomment the FFmpeg
-      // block below to support transcoding from other formats.
       final pcmBytes = await File(p.audioPath).readAsBytes();
-      if (pcmBytes.isEmpty) {
+      if (pcmBytes.length < 2) {
         sendEvent(WhisperEvent(type: WhisperEventType.error, message: 'Audio file is empty'));
         return;
       }
 
-      // If the file has a WAV header (44 bytes), skip it to get raw PCM data.
-      int offset = 0;
-      if (pcmBytes.length > 44 &&
-          pcmBytes[0] == 0x52 && pcmBytes[1] == 0x49 && // 'RI'
-          pcmBytes[2] == 0x46 && pcmBytes[3] == 0x46) { // 'FF'
-        offset = 44;
+      // Raw s16le PCM (from the platform decoder) -> mono f32 at 16 kHz.
+      final int16 = Int8List.view(pcmBytes.buffer, pcmBytes.offsetInBytes, pcmBytes.length)
+          .buffer
+          .asInt16List(pcmBytes.offsetInBytes, pcmBytes.length ~/ 2);
+      final channelCount = p.channels > 0 ? p.channels : 1;
+      final frames = int16.length ~/ channelCount;
+      final mono = Float32List(frames);
+      for (var frame = 0; frame < frames; frame++) {
+        var sum = 0;
+        for (var ch = 0; ch < channelCount; ch++) {
+          sum += int16[frame * channelCount + ch];
+        }
+        mono[frame] = sum / channelCount / 32768.0;
       }
-
-      final int16 = pcmBytes.buffer.asInt16List(offset, (pcmBytes.length - offset) ~/ 2);
-      final float32 = Float32List(int16.length);
-      for (var i = 0; i < int16.length; i++) {
-        float32[i] = int16[i] / 32768.0;
-      }
+      final float32 = _resampleTo16kHz(mono, p.sampleRate);
 
       final handle = WhisperFFI.init(p.modelPath);
       try {

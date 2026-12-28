@@ -10,7 +10,9 @@ import '../providers/music_player_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/download_manager.dart';
+import '../services/audio_cache_service.dart';
 import '../services/download_service.dart';
+import '../services/youtube_service.dart';
 import '../services/whisper_service.dart';
 import '../models/music_models.dart';
 import '../models/transcription_segment.dart';
@@ -26,6 +28,7 @@ class PlayerScreen extends StatefulWidget {
 
 class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMixin {
   final _downloadService = DownloadService();
+  final _youtubeService = YouTubeService();
 
   late final AnimationController _rotationController;
   late final AnimationController _bgAnimationController;
@@ -90,8 +93,21 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
   }
 
   Future<void> _transcribeSong(Song song) async {
+    // Prefer the permanent download; fall back to the streamed-audio cache so
+    // songs the user has listened to (but not downloaded) can be transcribed.
     final downloadedPath = await _downloadService.getDownloadedPath(song);
-    final audioFile = downloadedPath != null ? File(downloadedPath) : null;
+    var audioPath =
+        downloadedPath ?? await AudioCacheService().getCachedAudioPath(song.id);
+    if (audioPath == null) {
+      // Streamed (WebView) playback never writes a local file, so resolve the
+      // real stream URL and cache it now — otherwise transcription always
+      // fails with "download the song first" for songs the user just played.
+      final url = await _youtubeService.getAudioUrl(song.id);
+      if (url.isNotEmpty && !url.startsWith('yt:')) {
+        audioPath = await AudioCacheService().cacheFromUrl(song.id, url);
+      }
+    }
+    final audioFile = audioPath != null ? File(audioPath) : null;
     if (audioFile == null || !await audioFile.exists()) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -115,7 +131,7 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
           case WhisperEventType.error:
             setState(() => _isTranscribing = false);
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text('${AppLocalizations.of(context)!.playerTranscribeError}: ${event.message}'),
+              content: Text(AppLocalizations.of(context)!.playerTranscribeError(event.message ?? '')),
               behavior: SnackBarBehavior.floating,
             ));
             break;

@@ -16,13 +16,15 @@ abstract class PendingPlaylistStore {
   Future<void> savePlaylist(String name, List<Song> songs);
 }
 
-/// Tracks a search-initiated "pending playlist": the seed song the user
-/// played from search results, plus the auto-generated suggestions that
-/// follow it. If enough suggested songs are listened to long enough
-/// (>= 30% liked), the playlist is saved to Recently Played; otherwise it
-/// is silently dropped.
+/// Tracks the current playback session: the song the user started with
+/// (seed) plus every song played from the queue that follows it — search
+/// suggestions, playlist tracks, auto-continuations. When the session ends
+/// (the user starts different playback or the app closes), the whole list
+/// is saved to Recently Played via [finish].
 ///
-/// The seed song never counts toward the threshold — only suggestions do.
+/// The seed song never counts toward the liked count — only the songs that
+/// follow it do. Liked (fully-played) songs surface in the Library through
+/// the play history, not through this tracker.
 class PendingPlaylistTracker {
   PendingPlaylistTracker({required this.store});
 
@@ -40,7 +42,7 @@ class PendingPlaylistTracker {
   /// no playlist is being tracked.
   List<Song>? get songs => _songs == null ? null : List.unmodifiable(_songs!);
 
-  /// Start tracking a search-initiated playlist with [song] as the seed.
+  /// Start tracking a session with [song] as the seed.
   void arm(String name, Song song) {
     _name = name;
     _songs = [song];
@@ -48,7 +50,7 @@ class PendingPlaylistTracker {
     unawaited(store.save(name, _songs!, _likedCount));
   }
 
-  /// Stop tracking without saving (a non-search playback started).
+  /// Stop tracking without saving.
   void clear() {
     _name = null;
     _songs = null;
@@ -65,11 +67,23 @@ class PendingPlaylistTracker {
     _likedCount = likedCount;
   }
 
+  /// A song was actually played (recorded in history) — add it to the
+  /// tracked session (deduplicated) so the whole played queue is captured,
+  /// not just auto-suggested songs. Persisted immediately so a restart
+  /// keeps the full song list.
+  void trackPlayed(Song song) {
+    if (!isActive) return;
+    if (_songs!.any((s) => s.id == song.id)) return;
+    _songs!.add(song);
+    unawaited(store.save(_name!, _songs!, _likedCount));
+  }
+
   /// A continuation/suggested song joined the playlist (it was appended to
   /// the queue and will auto-play). Persisted immediately so a restart
   /// keeps the full song list.
   void trackSuggested(Song song) {
     if (!isActive) return;
+    if (_songs!.any((s) => s.id == song.id)) return;
     _songs!.add(song);
     unawaited(store.save(_name!, _songs!, _likedCount));
   }
@@ -86,7 +100,7 @@ class PendingPlaylistTracker {
   }
 
   /// Record that [song] finished playing for [listenedSeconds]. Only
-  /// suggested songs (not the seed) count toward the like threshold.
+  /// suggested songs (not the seed) count toward the like count.
   ///
   /// A song counts as "liked" when it was listened to for at least half
   /// its duration, or at least 3 minutes for long tracks (>= 6 min).
@@ -100,22 +114,24 @@ class PendingPlaylistTracker {
         : listenedSeconds >= durationSeconds * 0.5;
     if (!isLiked) return;
     _likedCount++;
-    _checkThreshold();
   }
 
-  void _checkThreshold() {
-    final suggested = _songs!.skip(1).toList();
-    if (suggested.isEmpty) return;
-    if (_likedCount / suggested.length >= 0.3) {
-      final finishedName = _name!;
-      final finishedSongs = List.of(_songs!);
-      // Clear first so re-entrant markLiked calls during the async save
-      // see an inactive tracker, then persist both transitions.
-      _name = null;
-      _songs = null;
-      _likedCount = 0;
-      unawaited(store.savePlaylist(finishedName, finishedSongs));
+  /// End the current session: save every tracked song to Recently Played
+  /// and stop tracking. Sessions with a single song are not saved (a
+  /// playlist needs more than the seed). Returns the saved playlist, or
+  /// null when nothing meaningful was tracked.
+  ({String name, List<Song> songs})? finish() {
+    final name = _name;
+    final songs = _songs == null ? null : List.of(_songs!);
+    _name = null;
+    _songs = null;
+    _likedCount = 0;
+    if (name == null || songs == null || songs.length < 2) {
       unawaited(store.clear());
+      return null;
     }
+    unawaited(store.savePlaylist(name, songs));
+    unawaited(store.clear());
+    return (name: name, songs: songs);
   }
 }

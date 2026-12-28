@@ -5,11 +5,13 @@ import 'package:music_app/providers/pending_playlist_tracker.dart';
 class _FakeStore implements PendingPlaylistStore {
   final List<String> ops = [];
   String? savedName;
-  List<Song>? savedSongs;
+  List<Song>? savedSongsList;
   int? savedLikedCount;
   int saveCount = 0;
   int clearCount = 0;
   int savePlaylistCount = 0;
+  String? savedPlaylistName;
+  List<Song>? savedPlaylistSongs;
 
   @override
   Future<void> save(String name, List<Song> songs, int likedCount) async {
@@ -20,8 +22,6 @@ class _FakeStore implements PendingPlaylistStore {
     savedLikedCount = likedCount;
     saveCount++;
   }
-
-  List<Song>? savedSongsList;
 
   @override
   Future<void> clear() async {
@@ -36,9 +36,6 @@ class _FakeStore implements PendingPlaylistStore {
     savedPlaylistSongs = List.of(songs);
     savePlaylistCount++;
   }
-
-  String? savedPlaylistName;
-  List<Song>? savedPlaylistSongs;
 }
 
 Song _song(String id, {int minutes = 4}) => Song(
@@ -123,6 +120,32 @@ void main() {
     });
   });
 
+  group('trackPlayed', () {
+    test('adds played song and persists', () {
+      tracker.arm('queen', seed);
+      tracker.trackPlayed(s1);
+
+      expect(tracker.songs!.map((s) => s.id), ['seed', 's1']);
+      expect(store.saveCount, 2);
+      expect(store.savedSongsList!.map((s) => s.id), ['seed', 's1']);
+    });
+
+    test('deduplicates repeated plays of the same song', () {
+      tracker.arm('queen', seed);
+      tracker.trackPlayed(s1);
+      tracker.trackPlayed(s1);
+      tracker.trackPlayed(seed);
+
+      expect(tracker.songs!.map((s) => s.id), ['seed', 's1']);
+    });
+
+    test('no-op when tracker is inactive', () {
+      tracker.trackPlayed(s1);
+      expect(tracker.isActive, isFalse);
+      expect(store.saveCount, 0);
+    });
+  });
+
   group('trackSuggested', () {
     test('appends suggestion and persists', () {
       tracker.arm('queen', seed);
@@ -158,7 +181,7 @@ void main() {
   });
 
   group('markLiked', () {
-    test('seed song never counts toward threshold', () {
+    test('seed song never counts toward liked count', () {
       tracker.arm('queen', seed);
       tracker.markLiked(seed, 600);
 
@@ -175,15 +198,10 @@ void main() {
 
     test('suggested song past 50% counts as liked', () {
       tracker.arm('queen', seed);
-      // 4 suggestions so a single like (1/4 = 25%) stays below the 30%
-      // threshold and the tracker stays active.
-      for (final s in [s1, s2, s3, _song('s4')]) {
-        tracker.trackSuggested(s);
-      }
+      tracker.trackSuggested(s1);
       tracker.markLiked(s1, 150); // 150s of a 240s song = 62.5%
 
       expect(tracker.likedCount, 1);
-      expect(store.savePlaylistCount, 0);
     });
 
     test('suggested song under 50% does not count', () {
@@ -198,9 +216,6 @@ void main() {
       tracker.arm('queen', seed);
       final longSong = _song('long', minutes: 8);
       tracker.trackSuggested(longSong);
-      for (final s in [s2, s3, _song('s4')]) {
-        tracker.trackSuggested(s);
-      }
 
       tracker.markLiked(longSong, 200); // 200s of 480s = 42% but >= 180s
       expect(tracker.likedCount, 1);
@@ -215,51 +230,51 @@ void main() {
     });
   });
 
-  group('threshold', () {
-    test('saves playlist at >= 30% liked and clears state', () {
+  group('finish', () {
+    test('saves every tracked song to Recently Played and clears state', () async {
       tracker.arm('queen', seed);
-      tracker.trackSuggested(s1);
-      tracker.trackSuggested(s2);
-      tracker.trackSuggested(s3);
-      // 1/3 = 33% >= 30%
+      tracker.trackPlayed(s1);
+      tracker.trackPlayed(s2);
       tracker.markLiked(s1, 200);
 
+      final saved = tracker.finish();
+
+      expect(saved, isNotNull);
+      expect(saved!.name, 'queen');
+      expect(saved.songs.map((s) => s.id), ['seed', 's1', 's2']);
       expect(store.savePlaylistCount, 1);
       expect(store.savedPlaylistName, 'queen');
-      expect(store.savedPlaylistSongs!.map((s) => s.id),
-          ['seed', 's1', 's2', 's3']);
+      expect(store.savedPlaylistSongs!.map((s) => s.id), ['seed', 's1', 's2']);
       expect(tracker.isActive, isFalse);
       expect(store.clearCount, 1);
     });
 
-    test('does not save below 30%', () {
+    test('single-song session is not saved', () {
       tracker.arm('queen', seed);
-      for (final s in [s1, s2, s3, _song('s4')]) {
-        tracker.trackSuggested(s);
-      }
-      tracker.markLiked(s1, 200); // 1/4 = 25%
 
+      final saved = tracker.finish();
+
+      expect(saved, isNull);
       expect(store.savePlaylistCount, 0);
-      expect(tracker.isActive, isTrue);
+      expect(store.clearCount, 1);
     });
 
-    test('no suggestions yet -> never saves', () {
-      tracker.arm('queen', seed);
-      tracker.markLiked(seed, 600);
+    test('inactive tracker just clears', () {
+      expect(tracker.finish(), isNull);
       expect(store.savePlaylistCount, 0);
+      expect(store.clearCount, 1);
     });
 
     test('saved snapshot is independent of later mutations', () async {
       tracker.arm('queen', seed);
-      tracker.trackSuggested(s1);
-      tracker.markLiked(s1, 200);
+      tracker.trackPlayed(s1);
+      final saved = tracker.finish();
+      tracker.trackPlayed(s2); // after finish — must not affect the snapshot
 
-      // Threshold fired; give the async savePlaylist a microtask.
       await Future<void>.delayed(Duration.zero);
 
-      expect(store.savedPlaylistSongs, isNotNull);
-      final saved = store.savedPlaylistSongs!;
-      expect(saved.map((s) => s.id), ['seed', 's1']);
+      expect(saved!.songs.map((s) => s.id), ['seed', 's1']);
+      expect(store.savedPlaylistSongs!.map((s) => s.id), ['seed', 's1']);
     });
   });
 }

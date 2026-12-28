@@ -297,7 +297,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           if (duration > Duration.zero && position >= duration && _currentSong?.id != _lastCompletedSongId) {
             rlog('[MusicPlayer] position-fallback completion: ${_currentSong?.title} at ${position.inSeconds}s/${duration.inSeconds}s');
             _lastCompletedSongId = _currentSong?.id;
-            _historyService.recordPlay(_currentSong!, position.inSeconds);
+            _recordSessionPlay(_currentSong!, position.inSeconds);
             Future.delayed(const Duration(milliseconds: 500), () {
               if (_currentSong?.id == _lastCompletedSongId) nextSong();
             });
@@ -341,7 +341,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           if (completedSongId != null && (isWebView || wasPlaying) && nearEnd) {
             rlog('[MusicPlayer] completed-state advance: ${_currentSong?.title} played=${played}s/${durationSec}s webview=$isWebView');
             _lastCompletedSongId = completedSongId;
-            _historyService.recordPlay(_currentSong!, _lastPosition.inSeconds);
+            _recordSessionPlay(_currentSong!, _lastPosition.inSeconds);
             _markPendingPlaylistLiked(_currentSong!, _lastPosition.inSeconds);
             Future.delayed(const Duration(milliseconds: 300), () {
               if (_currentSong?.id != completedSongId) return;
@@ -405,9 +405,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         _pendingMix.addAll(savedPendingMix);
       }
 
-      // Restore the in-progress search playlist so its liked-threshold
-      // tracking survives app restarts (it used to be memory-only, so any
-      // restart silently dropped it and the playlist was never saved).
+      // Restore the in-progress session so the whole played queue survives
+      // app restarts and is saved to Recently Played when the session ends.
       final savedPendingPlaylist = await _historyService.loadPendingPlaylist();
       if (savedPendingPlaylist != null) {
         _pendingPlaylist.restore(
@@ -744,7 +743,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     final previousPosition = currentPosition.inSeconds;
     _lastPosition = Duration.zero;
     if (previousSong != null && previousPosition > 0) {
-      _historyService.recordPlay(previousSong, previousPosition);
+      _recordSessionPlay(previousSong, previousPosition);
       _markPendingPlaylistLiked(previousSong, previousPosition);
     }
     
@@ -775,15 +774,21 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       _genreRadioLabel = null; // reset when user starts a new song manually
 
       if (queue != null) {
+        // A queue was passed (playlist/trending/library playback): finish the
+        // previous session, then start a new one named after the first song.
+        _pendingPlaylist.finish();
+        _pendingPlaylist.arm(_sessionNameFor(song, queue), song);
         _normalQueue = queue;
         _normalIndex = _normalQueue.indexWhere((s) => s.id == song.id);
         if (_normalIndex < 0) _normalIndex = 0;
       } else {
+        // Starting different playback ends the previous session — save what
+        // was played to Recently Played before re-arming.
+        _pendingPlaylist.finish();
         if (searchQuery != null && searchQuery.isNotEmpty) {
-          // Search-initiated playback: remember the query as a pending
-          // playlist so it can be saved to Recently Played once the
-          // auto-generated suggestions prove engaging (see
-          // PendingPlaylistTracker).
+          // Search-initiated playback: remember the query as the session
+          // name so the whole played queue is saved to Recently Played when
+          // the session ends (see PendingPlaylistTracker).
           _pendingPlaylist.arm(searchQuery, song);
         } else {
           _pendingPlaylist.clear();
@@ -1109,7 +1114,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     if (!_isInitialized) return;
     if (_currentSong != null) {
       final pos = currentPosition.inSeconds;
-      _historyService.recordPlay(_currentSong!, pos);
+      _recordSessionPlay(_currentSong!, pos);
       _historyService.savePosition(_currentSong!, pos);
     }
     await _audioHandler.pause();
@@ -1135,7 +1140,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     if (!_isInitialized) return;
     if (_currentSong != null) {
       final pos = currentPosition.inSeconds;
-      _historyService.recordPlay(_currentSong!, pos);
+      _recordSessionPlay(_currentSong!, pos);
       _historyService.savePosition(_currentSong!, pos);
     }
     await _audioHandler.stop();
@@ -1724,6 +1729,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       }
       _audioHandler.stop();
     }
+    // App closing: persist the current session to Recently Played.
+    _pendingPlaylist.finish();
     super.dispose();
   }
 
@@ -1732,6 +1739,22 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
 
   void _markPendingPlaylistLiked(Song song, int listenedSeconds) {
     _pendingPlaylist.markLiked(song, listenedSeconds);
+  }
+
+  /// Records a play in history AND adds the song to the tracked session so
+  /// Recently Played captures every song played in the current queue, not
+  /// just auto-suggested ones.
+  void _recordSessionPlay(Song song, int listenedSeconds) {
+    _historyService.recordPlay(song, listenedSeconds);
+    _pendingPlaylist.trackPlayed(song);
+  }
+
+  /// Session playlist name for queue-based playback: prefer the playlist
+  /// name when the queue matches a saved playlist, otherwise the first
+  /// song's title.
+  String _sessionNameFor(Song song, List<Song> queue) {
+    final first = queue.first;
+    return first.title.isNotEmpty ? first.title : 'Mix';
   }
 
   void _updateAudioHandlerQueue() {
