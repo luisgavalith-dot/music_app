@@ -67,6 +67,9 @@ endif()
 target_compile_definitions(whisper PRIVATE
   WHISPER_VERSION="1.9.6"
   PARAKEET_VERSION="1.9.6"
+  # Registers the CPU backend in ggml's backend registry — without it
+  # ggml_backend_dev_by_type(CPU) returns null and whisper_init aborts.
+  GGML_USE_CPU
 )
 
 target_link_libraries(whisper PRIVATE android log dl m)

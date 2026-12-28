@@ -13,6 +13,7 @@ import '../providers/download_manager.dart';
 import '../services/audio_cache_service.dart';
 import '../services/download_service.dart';
 import '../services/youtube_service.dart';
+import '../services/audio_stream_resolver.dart';
 import '../services/whisper_service.dart';
 import '../models/music_models.dart';
 import '../models/transcription_segment.dart';
@@ -102,8 +103,18 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
       // Streamed (WebView) playback never writes a local file, so resolve the
       // real stream URL and cache it now — otherwise transcription always
       // fails with "download the song first" for songs the user just played.
-      final url = await _youtubeService.getAudioUrl(song.id);
-      if (url.isNotEmpty && !url.startsWith('yt:')) {
+      // The native resolver is what downloads use (youtube_explode is
+      // unreliable on-device); fall back to the explode gateway.
+      var url = '';
+      try {
+        final resolved = await AndroidAudioStreamResolver().resolve(song.id);
+        url = resolved.url;
+      } catch (_) {}
+      if (url.isEmpty) {
+        final gatewayUrl = await _youtubeService.getAudioUrl(song.id);
+        if (!gatewayUrl.startsWith('yt:')) url = gatewayUrl;
+      }
+      if (url.isNotEmpty) {
         audioPath = await AudioCacheService().cacheFromUrl(song.id, url);
       }
     }

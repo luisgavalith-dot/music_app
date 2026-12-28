@@ -8,6 +8,11 @@ typedef struct {
     whisper_context *ctx;
 } WhisperHandle;
 
+// Dart FFI looks these up by their plain C names — without extern "C" the
+// compiler emits C++-mangled symbols (_Z16whisper_ffi_initPKc) and
+// DynamicLibrary.lookup fails with "undefined symbol: whisper_ffi_init".
+extern "C" {
+
 WhisperHandle *whisper_ffi_init(const char *model_path) {
     if (!model_path) return NULL;
     whisper_context *ctx = whisper_init_from_file(model_path);
@@ -93,6 +98,8 @@ void whisper_ffi_free_result(char **texts, int64_t *t0, int64_t *t1, int n) {
     free(t0);
     free(t1);
 }
+
+} // extern "C"
 
 // Stub implementations for Apple Neural Engine functions (not available on Android)
 // These are called in whisper.cpp but guarded by null checks on ctx_aneforge
