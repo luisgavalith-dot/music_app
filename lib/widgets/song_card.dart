@@ -27,7 +27,7 @@ class _SongCardState extends State<SongCard> {
       onTapCancel: () => setState(() => _isPressed = false),
       onTap: () {
         HapticFeedback.lightImpact();
-        context.read<MusicPlayerProvider>().playSong(widget.song);
+        context.read<MusicPlayerProvider>().playSong(widget.song, queue: widget.queue);
       },
       child: AnimatedScale(
         scale: _isPressed ? 0.95 : 1.0,

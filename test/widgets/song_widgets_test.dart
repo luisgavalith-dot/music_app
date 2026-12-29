@@ -124,8 +124,8 @@ void main() {
 
       expect(player.playSongCalls, 1);
       expect(player.lastPlayedSong?.id, 'a2');
-      // SongCard plays without an explicit queue.
-      expect(player.lastPlayedQueue, isNull);
+      // SongCard passes the list as queue so the session tracker can arm.
+      expect(player.lastPlayedQueue, songs);
     });
   });
 

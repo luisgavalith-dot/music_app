@@ -235,7 +235,7 @@ class PlayHistoryService {
 
     playlists.removeWhere((pl) => pl['name'] == name);
     playlists.insert(0, {
-      'id': DateTime.now().millisecondsSinceEpoch.toString(),
+      'id': _nextPlaylistId(p),
       'name': name,
       'imageUrl': songs.first.imageUrl,
       'songs': songs.map(_songToMap).toList(),
@@ -254,6 +254,21 @@ class PlayHistoryService {
       imageUrl: pl['imageUrl'] ?? '',
       songs: (pl['songs'] as List).map((s) => Song.fromJson(s)).toList(),
     )).toList();
+  }
+
+  /// Collision-proof playlist id: millisecond timestamp plus a counter that
+  /// advances while the timestamp repeats (fast successive saves) and skips
+  /// ids already in use.
+  static String _nextPlaylistId(SharedPreferences p) {
+    final raw = p.getString(_playlistsKey);
+    final existing = raw != null
+        ? (jsonDecode(raw) as List).map((pl) => pl['id'] as String).toSet()
+        : <String>{};
+    var id = DateTime.now().millisecondsSinceEpoch.toString();
+    while (existing.contains(id)) {
+      id = '${int.parse(id) + 1}';
+    }
+    return id;
   }
 
   Future<void> updatePlaylistSong(String serverId, String newId, String newAudioUrl) async {

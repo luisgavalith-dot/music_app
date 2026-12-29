@@ -833,7 +833,20 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
     if (_searchQuery.isNotEmpty) {
       playlists = playlists.where((p) => p.name.toLowerCase().contains(_searchQuery.toLowerCase())).toList();
     }
-    if (playlists.isEmpty) return _buildEmptyState(Icons.playlist_play_rounded, 'No playlists found');
+    if (playlists.isEmpty) {
+      // Keep pull-to-refresh available in the empty state so a playlist
+      // saved after this screen loaded can be picked up.
+      return RefreshIndicator(
+        onRefresh: _loadAll,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            SizedBox(height: 200),
+            _buildEmptyState(Icons.playlist_play_rounded, 'No playlists found'),
+          ],
+        ),
+      );
+    }
 
     return RefreshIndicator(
       onRefresh: _loadAll,
