@@ -160,6 +160,25 @@ class FakePlayer extends ChangeNotifier implements MusicPlayerProvider {
   @override
   void removeFromQueue(Song song) => removeFromQueueCalls++;
 
+  final List<String> removedFromLibraryIds = [];
+  @override
+  Future<bool> removeSongFromLibrary(String songId) async {
+    removedFromLibraryCalls++;
+    removedFromLibraryIds.add(songId);
+    return true;
+  }
+
+  int removedFromLibraryCalls = 0;
+
+  List<String> deletedPlaylistIds = [];
+  Map<String, List<Song>> orphanedSongsByPlaylist = {};
+
+  @override
+  Future<List<Song>> deletePlaylist(String id) async {
+    deletedPlaylistIds.add(id);
+    return orphanedSongsByPlaylist[id] ?? const [];
+  }
+
   int reorderQueueCalls = 0;
   @override
   void reorderQueue(int oldIndex, int newIndex) => reorderQueueCalls++;

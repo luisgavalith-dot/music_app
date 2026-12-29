@@ -489,7 +489,16 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
                       index: i,
                       child: _selectionMode
                           ? _buildSelectableSongTile(song, songs)
-                          : SongListTile(song: song, queue: songs),
+                          : GestureDetector(
+                              // Long-press anywhere on the list enters
+                              // selection mode (the selectable tiles only
+                              // exist once selection mode is on).
+                              onLongPress: () => setState(() {
+                                _selectedSongIds.add(song.id);
+                                _selectionMode = true;
+                              }),
+                              child: SongListTile(song: song, queue: songs),
+                            ),
                     );
                   },
                 ),
@@ -502,14 +511,6 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
   Widget _buildSelectableSongTile(Song song, List<Song> queue) {
     final isSelected = _selectedSongIds.contains(song.id);
     return GestureDetector(
-      onTap: () => setState(() {
-        if (isSelected) {
-          _selectedSongIds.remove(song.id);
-          if (_selectedSongIds.isEmpty) _selectionMode = false;
-        } else {
-          _selectedSongIds.add(song.id);
-        }
-      }),
       onLongPress: () => setState(() {
         _selectedSongIds.add(song.id);
         _selectionMode = true;
@@ -524,9 +525,22 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
               color: isSelected ? Theme.of(context).colorScheme.primary : Colors.white24,
               size: 22,
             ),
-            const SizedBox(width: 12),
             Expanded(
-              child: SongListTile(song: song, queue: queue, showDownload: false),
+              child: SongListTile(
+                song: song,
+                queue: queue,
+                showDownload: false,
+                // In selection mode a tap toggles selection instead of
+                // playing (the inner InkWell would otherwise win).
+                onTap: () => setState(() {
+                  if (isSelected) {
+                    _selectedSongIds.remove(song.id);
+                    if (_selectedSongIds.isEmpty) _selectionMode = false;
+                  } else {
+                    _selectedSongIds.add(song.id);
+                  }
+                }),
+              ),
             ),
           ],
         ),
@@ -545,22 +559,33 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
       ),
       child: Row(
         children: [
-          Text(
-            '$count selected',
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14),
+          Flexible(
+            child: Text(
+              '$count selected',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14),
+            ),
           ),
-          const Spacer(),
           TextButton.icon(
             onPressed: count == 0 ? null : () => _favoriteSelected(songs),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              visualDensity: VisualDensity.compact,
+            ),
             icon: const Icon(Icons.favorite_rounded, size: 18, color: Colors.pink),
             label: const Text('Favorite', style: TextStyle(color: Colors.pink, fontSize: 13)),
           ),
           TextButton.icon(
             onPressed: count == 0 ? null : () => _deleteSelected(songs),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              visualDensity: VisualDensity.compact,
+            ),
             icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
             label: const Text('Delete', style: TextStyle(color: Colors.redAccent, fontSize: 13)),
           ),
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white54),
             onPressed: () => setState(() {
               _selectionMode = false;
