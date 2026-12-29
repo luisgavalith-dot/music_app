@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show SemanticsBinding;
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'services/error_reporting_service.dart';
@@ -30,6 +31,9 @@ import 'package:audio_session/audio_session.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Keep the semantics tree always on so UI-testing tools (Maestro,
+  // uiautomator) can see widget labels without an accessibility client.
+  SemanticsBinding.instance.ensureSemantics();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   
   await WhisperService.instance.ensureModel(

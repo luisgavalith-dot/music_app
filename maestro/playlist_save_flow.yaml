@@ -1,0 +1,52 @@
+# Playlist-save session flow:
+# 1. Play a trending song (arms the pending session)
+# 2. Play a song from a different section (finishes the session -> saves to
+#    Recently Played, then arms a new session)
+# 3. Open Library and verify it renders.
+# Requires the app built with SemanticsBinding.ensureSemantics() in main()
+# so Maestro can see Flutter's content-desc labels.
+appId: com.lxmw.musicapp
+name: playlist-save-session
+---
+# Launch the app (keep existing state)
+- launchApp:
+    clearState: false
+
+# Home is the first tab (left third of bottom nav)
+- tapOn:
+    point: "17%,97%"
+
+# Wait for home content to load
+- waitForAnimationToEnd:
+    timeout: 8000
+
+# Scroll the trending list up so cards avoid the gesture-nav zone
+- swipe:
+    start: "50%, 80%"
+    end: "50%, 40%"
+
+# Tap a trending card by its visible title (accessibility label)
+- tapOn:
+    text: ".*AMOR PROHIBIDO.*"
+
+# Let the song start and the session arm
+- waitForAnimationToEnd:
+    timeout: 15000
+
+# Play a song from a DIFFERENT section (Suggested row) to finish the session
+- swipe:
+    start: "50%, 60%"
+    end: "50%, 30%"
+
+- tapOn:
+    text: ".*Sueño Con Tener Una Glock.*"
+
+- waitForAnimationToEnd:
+    timeout: 15000
+
+# Open the Library tab (right third of bottom nav)
+- tapOn:
+    point: "87%,97%"
+
+# Verify the Library screen rendered
+- assertVisible: "Play All"
