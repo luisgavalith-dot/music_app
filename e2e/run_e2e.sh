@@ -60,7 +60,13 @@ for flow in "${flows[@]}"; do
     echo "PASS"
     passed=$((passed + 1))
   else
-    echo "FAIL  (log: /tmp/e2e_$(basename "$flow" .yaml).log)"
+    log="/tmp/e2e_$(basename "$flow" .yaml).log"
+    echo "FAIL  (log: $log)"
+    # Print the Maestro failure so the CI job log shows why the flow failed
+    # (the per-flow log otherwise stays on the runner and is lost).
+    if [[ -f "$log" ]]; then
+      tail -n 60 "$log" | sed 's/^/    | /'
+    fi
     failed=$((failed + 1))
     failed_names+=("$name")
   fi
