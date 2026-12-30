@@ -56,8 +56,11 @@ failed_names=()
 for flow in "${flows[@]}"; do
   name="$(basename "$flow")"
   printf '%-40s ' "$name"
-  if maestro test "$flow" >"/tmp/e2e_$(basename "$flow" .yaml).log" 2>&1; then
+  log="/tmp/e2e_$(basename "$flow" .yaml).log"
+  if maestro test "$flow" >"$log" 2>&1; then
     echo "PASS"
+    # Show what ran (especially the onboarding setup flow) in the CI log.
+    tail -n 20 "$log" | sed 's/^/    | /'
     passed=$((passed + 1))
   else
     log="/tmp/e2e_$(basename "$flow" .yaml).log"
@@ -69,6 +72,13 @@ for flow in "${flows[@]}"; do
     fi
     failed=$((failed + 1))
     failed_names+=("$name")
+  fi
+
+  # Diagnostics: what screen is visible right after the onboarding setup?
+  if [[ "$name" == "00_onboarding_setup.yaml" ]]; then
+    echo "--- Screen after onboarding setup ---"
+    adb shell uiautomator dump /dev/tty 2>/dev/null \
+      | grep -o 'content-desc="[^"]*"' | head -25 || true
   fi
 done
 
