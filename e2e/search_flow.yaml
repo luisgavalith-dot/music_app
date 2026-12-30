@@ -1,0 +1,39 @@
+# Search flow:
+# 1. Open the Search tab
+# 2. Type a query into the search field and submit
+# 3. Verify results render (Songs tab appears with results)
+# Requires the app built with SemanticsBinding.ensureSemantics() in main()
+# so Maestro can see Flutter's content-desc labels.
+appId: com.lxmw.musicapp
+name: search-flow
+---
+# Launch the app (keep existing state)
+- launchApp:
+    clearState: false
+
+# Settle after app restore (first nav tap races restore otherwise)
+- waitForAnimationToEnd:
+    timeout: 8000
+
+# Go to Search (bottom nav, matched by Semantics label)
+- tapOn: "Search"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Search"
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# Tap the search field (matched by its hint text) and type a query
+- tapOn:
+    text: "Songs, artists, mixes.*"
+- inputText: "Bad Bunny"
+- pressKey: enter
+
+# Wait for results
+- waitForAnimationToEnd:
+    timeout: 15000
+
+# Results render: overview shows a TOP RESULT card and a SONGS section
+# (section headers merge with their content into one node — use .* regexes)
+- assertVisible: "TOP RESULT.*"
+- assertVisible: "SONGS.*"

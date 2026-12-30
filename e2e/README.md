@@ -54,6 +54,7 @@ maestro --version
 | `playlist_save_flow.yaml` | Session playlist: play songs, auto-save to Recently Played |
 | `library_navigation_flow.yaml` | Library tab, sub-tab switching (Songs / Playlists) |
 | `library_selection_flow.yaml` | Long-press selection mode: select, multi-select, close |
+| `search_flow.yaml` | Search tab: type query, submit, results render |
 
 ## Writing flows — element selectors, not coordinates
 
@@ -64,6 +65,7 @@ labels for everything the flows need:
 - Bottom nav: `Home`, `Search`, `Library` (`lib/main.dart` `_navItem`)
 - Library sub-tabs: `Songs tab`, `Playlists tab`, `Artists tab`, `Genres tab`
 - Selection bar close button: `Close selection` (tooltip)
+- Song cards: `Song card <title>` (`lib/widgets/song_card.dart`)
 
 If you add UI a flow needs to touch, wrap it in `Semantics(label: ...)` (or
 give the IconButton a `tooltip`) so flows can target it by name.
