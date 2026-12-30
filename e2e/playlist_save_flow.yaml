@@ -51,8 +51,15 @@ name: playlist-save-session
 - waitForAnimationToEnd:
     timeout: 15000
 
-# Open the Library tab
+# Open the Library tab. The CI emulator can be slow to finish the playback
+# start + UI refresh after the card tap, so wait for the nav label first
+# instead of tapping immediately.
+- extendedWaitUntil:
+    visible: "Library"
+    timeout: 30000
 - tapOn: "Library"
 
 # Verify the Library screen rendered
-- assertVisible: "Your Library"
+- extendedWaitUntil:
+    visible: "Your Library"
+    timeout: 15000
