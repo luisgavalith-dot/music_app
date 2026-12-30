@@ -12,9 +12,9 @@ name: playlist-save-session
 - launchApp:
     clearState: false
 
-# Home is the first tab (left third of bottom nav)
-- tapOn:
-    point: "17%,97%"
+# Home tab (tap the Semantics label; point taps can land in the gesture-nav
+# zone on the smaller CI emulator)
+- tapOn: "Home"
 
 # Wait for home content to load
 - waitForAnimationToEnd:
@@ -51,9 +51,8 @@ name: playlist-save-session
 - waitForAnimationToEnd:
     timeout: 15000
 
-# Open the Library tab (right third of bottom nav)
-- tapOn:
-    point: "87%,97%"
+# Open the Library tab
+- tapOn: "Library"
 
 # Verify the Library screen rendered
 - assertVisible: "Your Library"
