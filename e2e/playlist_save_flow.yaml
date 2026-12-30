@@ -20,15 +20,16 @@ name: playlist-save-session
 - waitForAnimationToEnd:
     timeout: 8000
 
-# Scroll the trending list up so cards avoid the gesture-nav zone
-- swipe:
-    start: "50%, 80%"
-    end: "50%, 40%"
+# Scroll until a trending card is visible (layout height differs between the
+# dev emulator and the smaller CI emulator). This also avoids the gesture-nav
+# zone.
+- scrollUntilVisible:
+    element:
+      text: "Song card .*"
+    direction: DOWN
+    timeout: 30000
 
 # Tap the first trending card by its Semantics label ("Song card <title>")
-- extendedWaitUntil:
-    visible: "Song card .*"
-    timeout: 30000
 - tapOn:
     text: "Song card .*"
 
