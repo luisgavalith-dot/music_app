@@ -29,8 +29,13 @@ name: search-see-all-flow
 - waitForAnimationToEnd:
     timeout: 15000
 
-# Overview shows the see-all button for Songs
-- assertVisible: "See all Songs"
+# Overview shows the see-all button for Songs (it sits below the first 4
+# results, so scroll it into view on small CI screens)
+- scrollUntilVisible:
+    element:
+      text: "See all Songs"
+    direction: DOWN
+    timeout: 20000
 
 # Open the full songs list
 - tapOn: "See all Songs"
