@@ -68,10 +68,10 @@ class WhisperService {
 
   /// Ensures the Whisper model is present using the app's model URL.
   ///
-  /// Startup kicks this off in the background (see main()), and the
-  /// Transcribe action awaits the same future, so a fresh install never
-  /// downloads the ~60 MB model twice. A failed attempt is retried on the
-  /// next call.
+  /// Called on demand from the Transcribe action — never at app startup
+  /// (hashing/downloading the ~60 MB model there blocked the first frame).
+  /// Concurrent callers share one in-flight future, and a failed attempt is
+  /// retried on the next call.
   Future<bool> ensureDefaultModel() {
     if (_modelReady) return Future.value(true);
     final inFlight = _defaultModelFuture;
@@ -107,9 +107,18 @@ class WhisperService {
 
   Future<bool> _fileSha256Matches(File file, String expectedSha256) async {
     if (!await file.exists()) return false;
-    final bytes = await file.readAsBytes();
-    final digest = sha256.convert(bytes).toString();
+    final digest = await sha256OfFile(file.path);
     return digest == expectedSha256;
+  }
+
+  /// Hashes a file on a background isolate. Reading + sha256 of the ~60 MB
+  /// model on the UI isolate froze the app for several seconds (white
+  /// splash at startup, ANR when the background download completed).
+  static Future<String> sha256OfFile(String path) {
+    return Isolate.run(() {
+      final bytes = File(path).readAsBytesSync();
+      return sha256.convert(bytes).toString();
+    });
   }
 
   Future<bool> ensureModel({
