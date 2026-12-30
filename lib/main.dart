@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -10,7 +9,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'services/youtube_web_player.dart';
-import 'services/whisper_service.dart';
 import 'firebase_options.dart';
 import 'providers/music_player_provider.dart';
 import 'providers/auth_provider.dart';
@@ -34,13 +32,26 @@ void main() async {
   // Keep the semantics tree always on so UI-testing tools (Maestro,
   // uiautomator) can see widget labels without an accessibility client.
   SemanticsBinding.instance.ensureSemantics();
+
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.light,
+  ));
+
+  // Paint a dark loading screen IMMEDIATELY. The native launch theme is
+  // white, and the awaits below (Firebase, WebView service, audio session)
+  // take several seconds on a cold start — previously the app showed a
+  // white screen for that whole time before its first Flutter frame.
+  runApp(const BootSplashApp());
+
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   
   // The Whisper model (~60 MB) is only needed for the optional Transcribe
-  // action. Start its download in the background and do NOT await it here:
-  // on a fresh install awaiting it kept the app on a blank screen for
-  // minutes (CI e2e flows could not find any widget on first launch).
-  unawaited(WhisperService.instance.ensureDefaultModel());
+  // action and is checked/downloaded on demand there. Do NOT touch it at
+  // startup: hashing the 60 MB file on the UI isolate blocked the first
+  // frame for seconds (white splash / ANR), and a missing model started a
+  // 60 MB download whose synchronous writes also stalled the UI.
   
   if (defaultTargetPlatform == TargetPlatform.android) {
     // Initialize YouTube WebView player for background audio playback
@@ -57,12 +68,6 @@ void main() async {
     } catch (_) {}
   }
   
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    systemNavigationBarColor: Colors.transparent,
-    systemNavigationBarIconBrightness: Brightness.light,
-  ));
-
   // Global error handlers
   FlutterError.onError = (details) {
     ErrorReportingService.instance.report(
@@ -118,6 +123,30 @@ void main() async {
       child: const MyApp(),
     ),
   );
+}
+
+/// First frame shown while [main] finishes the async service startup.
+/// Mirrors the colors of the real [Initializer] so the hand-over is seamless.
+class BootSplashApp extends StatelessWidget {
+  const BootSplashApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: Colors.black,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF1DB954),
+          brightness: Brightness.dark,
+        ),
+      ),
+      home: const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+    );
+  }
 }
 
 class MyApp extends StatelessWidget {
