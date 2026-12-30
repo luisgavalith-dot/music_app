@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/music_models.dart';
 import '../providers/music_player_provider.dart';
+import 'cached_thumb.dart';
 
 class SongCard extends StatefulWidget {
   final Song song;
@@ -66,12 +67,11 @@ class _SongCardState extends State<SongCard> {
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            Image.network(
-                              widget.song.imageUrl,
+                            CachedThumb(
+                              imageUrl: widget.song.imageUrl,
                               width: double.infinity,
                               height: double.infinity,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _defaultCover(),
+                              fallback: _defaultCover(),
                             ),
                             Positioned.fill(
                               child: Container(

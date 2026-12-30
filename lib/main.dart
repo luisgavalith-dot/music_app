@@ -25,6 +25,7 @@ import 'services/update_service.dart';
 import 'services/profile_service.dart';
 import 'widgets/mini_equalizer.dart';
 import 'widgets/mesh_gradient.dart';
+import 'widgets/cached_thumb.dart';
 import 'package:audio_session/audio_session.dart';
 
 void main() async {
@@ -552,10 +553,10 @@ class _MainScreenState extends State<MainScreen> {
                             ),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(8),
-                              child: Image.network(
-                                song.imageUrl,
-                                width: 48, height: 48, fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Container(
+                              child: CachedThumb(
+                                imageUrl: song.imageUrl,
+                                width: 48, height: 48,
+                                fallback: Container(
                                   width: 48, height: 48, color: Colors.grey[800],
                                   child: const Icon(Icons.music_note, size: 24),
                                 ),

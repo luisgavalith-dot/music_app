@@ -9,6 +9,7 @@ import '../providers/download_manager.dart';
 import '../services/download_service.dart';
 import '../widgets/song_list_tile.dart';
 import '../widgets/animated_list_item.dart';
+import '../widgets/cached_thumb.dart';
 import '../widgets/floating_particles.dart';
 
 class LibraryScreen extends StatefulWidget {
@@ -928,7 +929,7 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
                       border: Border.all(color: Colors.white10, width: 0.5),
                     ),
                     child: pl.imageUrl.isNotEmpty
-                        ? Image.network(pl.imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _playlistIcon())
+                        ? CachedThumb(imageUrl: pl.imageUrl, fallback: _playlistIcon())
                         : _playlistIcon(),
                   ),
                 ),
@@ -1021,7 +1022,7 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
                   child: CircleAvatar(
                     radius: 50,
                     backgroundColor: Colors.white.withValues(alpha: 0.05),
-                    backgroundImage: firstSongImg.isNotEmpty ? NetworkImage(firstSongImg) : null,
+                    backgroundImage: firstSongImg.isNotEmpty ? CachedThumb.provider(firstSongImg) : null,
                     child: firstSongImg.isEmpty 
                       ? Text(artist[0].toUpperCase(), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Colors.white70))
                       : null,
@@ -1273,7 +1274,7 @@ class _PlaylistDetailSheetState extends State<_PlaylistDetailSheet> {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(20),
                         child: playlist.imageUrl.isNotEmpty 
-                          ? Image.network(playlist.imageUrl, width: 90, height: 90, fit: BoxFit.cover)
+                          ? CachedThumb(imageUrl: playlist.imageUrl, width: 90, height: 90)
                           : Container(width: 90, height: 90, color: Colors.white.withValues(alpha: 0.05), child: const Icon(Icons.music_note, size: 40, color: Colors.white24)),
                       ),
                     ),

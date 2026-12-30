@@ -14,6 +14,7 @@ import '../widgets/recent_songs_grid.dart';
 import '../widgets/shimmer.dart';
 import '../widgets/fast_mode_section.dart';
 import '../widgets/animated_list_item.dart';
+import '../services/thumb_cache_service.dart';
 import 'login_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -84,6 +85,9 @@ class _HomeScreenState extends State<HomeScreen> {
     } else if (mounted) {
       setState(() => isLoading = false);
     }
+
+    // Pre-download covers into the disk cache so they render offline later.
+    ThumbCacheService.instance.warm(trendingSongs);
 
     await _loadSuggestions();
   }

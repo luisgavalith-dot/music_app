@@ -13,6 +13,8 @@ import '../providers/auth_provider.dart';
 import '../widgets/song_list_tile.dart';
 import '../widgets/mesh_gradient.dart';
 import '../widgets/animated_list_item.dart';
+import '../widgets/cached_thumb.dart';
+import '../services/thumb_cache_service.dart';
 
 class SearchScreen extends StatefulWidget {
   final YouTubeService? youtubeService;
@@ -101,6 +103,8 @@ class _SearchScreenState extends State<SearchScreen> {
       _activeFilter = null; // Default to overview
     });
     if (mounted) {
+      // Pre-download covers into the disk cache so they render offline later.
+      ThumbCacheService.instance.warm(result.songs);
       await context.read<MusicPlayerProvider>().saveSearch(query);
       _updateHistory();
     }
@@ -395,7 +399,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: Image.network(song.imageUrl, width: 100, height: 100, fit: BoxFit.cover),
+                    child: CachedThumb(imageUrl: song.imageUrl, width: 100, height: 100),
                   ),
                   const SizedBox(width: 20),
                   Expanded(

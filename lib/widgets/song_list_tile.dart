@@ -11,6 +11,7 @@ import '../providers/auth_provider.dart';
 import '../providers/download_manager.dart';
 import '../services/native_file_share.dart';
 import '../screens/player_screen.dart';
+import 'cached_thumb.dart';
 
 class SongListTile extends StatefulWidget {
   final Song song;
@@ -121,10 +122,10 @@ class _SongListTileState extends State<SongListTile> with SingleTickerProviderSt
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            Image.network(
-                              widget.song.imageUrl,
-                              width: 52, height: 52, fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _defaultCover(),
+                            CachedThumb(
+                              imageUrl: widget.song.imageUrl,
+                              width: 52, height: 52,
+                              fallback: _defaultCover(),
                             ),
                             if (widget.isLoading)
                               Container(

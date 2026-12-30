@@ -19,6 +19,7 @@ import '../models/music_models.dart';
 import '../models/transcription_segment.dart';
 import '../widgets/waveform_progress_bar.dart';
 import '../widgets/floating_particles.dart';
+import '../widgets/cached_thumb.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key});
@@ -206,12 +207,11 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
                     ),
                   );
                 },
-                child: Image.network(
-                  song.imageUrl,
-                  fit: BoxFit.cover,
+                child: CachedThumb(
+                  imageUrl: song.imageUrl,
                   width: double.infinity,
                   height: double.infinity,
-                  errorBuilder: (_, __, ___) => Container(color: Colors.black),
+                  fallback: Container(color: Colors.black),
                 ),
               ),
               FloatingParticles(color: accentColor),
@@ -632,9 +632,9 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
 
     Widget image = Hero(
       tag: 'player_art',
-      child: Image.network(
-        song.imageUrl, fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(color: Colors.grey[900], child: const Icon(Icons.music_note, size: 80)),
+      child: CachedThumb(
+        imageUrl: song.imageUrl,
+        fallback: Container(color: Colors.grey[900], child: const Icon(Icons.music_note, size: 80)),
       ),
     );
 
@@ -809,12 +809,11 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
 
           Widget imageFor(Song song) => ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  song.imageUrl,
+                child: CachedThumb(
+                  imageUrl: song.imageUrl,
                   width: 52,
                   height: 52,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+                  fallback: Container(
                     color: Colors.white12,
                     child: const Icon(Icons.music_note, color: Colors.white38),
                   ),
@@ -823,12 +822,11 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
 
           Widget smallImageFor(Song song) => ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  song.imageUrl,
+                child: CachedThumb(
+                  imageUrl: song.imageUrl,
                   width: 40,
                   height: 40,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+                  fallback: Container(
                     color: Colors.white12,
                     child: const Icon(Icons.music_note,
                         color: Colors.white38, size: 20),

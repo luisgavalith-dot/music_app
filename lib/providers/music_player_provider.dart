@@ -18,6 +18,7 @@ import '../services/profile_service.dart';
 import '../utils/logger.dart';
 import '../utils/offline_queue_builder.dart';
 import '../services/error_reporting_service.dart';
+import '../services/thumb_cache_service.dart';
 import 'auth_provider.dart';
 import 'theme_provider.dart';
 
@@ -789,6 +790,9 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     }
     _updateAudioHandlerQueue();
     notifyListeners();
+
+    // Pre-download covers into the disk cache so they render offline later.
+    ThumbCacheService.instance.warm(_normalQueue);
 
     _suggestedSongs = [];
     String audioUrl = song.audioUrl;
