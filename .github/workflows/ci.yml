@@ -57,11 +57,25 @@ jobs:
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter build apk --debug
 
+      # GitHub-hosted Linux runners have /dev/kvm but not the group perms the
+      # emulator needs. Without this the action runs with -accel off and the
+      # emulator refuses to start ("Software CPU emulation is not supported").
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       - name: Run Maestro E2E flows
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Newer emulator builds refuse "-accel off" unless TCG is allowed.
+          # With KVM enabled above this is only a fallback.
+          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: 33
           arch: x86_64
+          emulator-boot-timeout: 900
           script: |
             adb install -r build/app/outputs/flutter-apk/app-debug.apk
             ./e2e/run_e2e.sh
