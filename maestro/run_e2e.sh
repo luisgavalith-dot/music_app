@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Run all Maestro E2E flows against the booted emulator.
+#
+# Usage:
+#   ./maestro/run_e2e.sh                 # run every maestro/*.yaml
+#   MAESTO_FLOWS="a.yaml b.yaml" ./maestro/run_e2e.sh   # subset
+#   ./maestro/run_e2e.sh --help
+#
+# Requirements: maestro CLI (see maestro/README.md), a booted emulator with
+# the app installed (com.lxmw.musicapp).
+
+set -u
+
+APP_ID="com.lxmw.musicapp"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FLOWS_DIR="$SCRIPT_DIR"
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
+
+fail() { echo "ERROR: $*" >&2; exit 1; }
+
+# --- Preflight -------------------------------------------------------------
+if ! command -v maestro >/dev/null 2>&1; then
+  fail "maestro not on PATH. Install it (see maestro/README.md):
+  brew install mobile-dev-inc/tap/maestro
+  export JAVA_HOME=\$HOME/.sdkman/candidates/java/17.0.18-amzn
+  export PATH=\"\$JAVA_HOME/bin:\$HOME/.maestro/bin:\$PATH\""
+fi
+
+if ! command -v adb >/dev/null 2>&1; then
+  export PATH="$HOME/Library/Android/sdk/platform-tools:$PATH"
+fi
+adb devices 2>/dev/null | grep -q "emulator-.*device" ||
+  fail "No emulator connected. Boot the AVD (android15) first."
+
+adb shell pm list packages 2>/dev/null | grep -q "$APP_ID" ||
+  fail "App $APP_ID not installed on the emulator."
+
+# --- Collect flows ----------------------------------------------------------
+if [[ -n "${MAESTO_FLOWS:-}" ]]; then
+  flows=()
+  for f in $MAESTO_FLOWS; do flows+=("$FLOWS_DIR/$f"); done
+else
+  flows=()
+  while IFS= read -r f; do flows+=("$f"); done < <(ls "$FLOWS_DIR"/*.yaml 2>/dev/null)
+fi
+(( ${#flows[@]} > 0 )) || fail "No flow files found in $FLOWS_DIR"
+
+# --- Run --------------------------------------------------------------------
+passed=0
+failed=0
+failed_names=()
+for flow in "${flows[@]}"; do
+  name="$(basename "$flow")"
+  printf '%-40s ' "$name"
+  if maestro test "$flow" >"/tmp/e2e_$(basename "$flow" .yaml).log" 2>&1; then
+    echo "PASS"
+    passed=$((passed + 1))
+  else
+    echo "FAIL  (log: /tmp/e2e_$(basename "$flow" .yaml).log)"
+    failed=$((failed + 1))
+    failed_names+=("$name")
+  fi
+done
+
+# --- Summary ----------------------------------------------------------------
+echo
+echo "E2E summary: $passed passed, $failed failed"
+(( ${#failed_names[@]} )) && printf '  failed: %s\n' "${failed_names[*]}"
+(( failed == 0 ))

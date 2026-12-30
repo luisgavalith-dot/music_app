@@ -426,13 +426,19 @@ class _MainScreenState extends State<MainScreen> {
   Widget _navItem(int index, IconData activeIcon, IconData inactiveIcon) {
     final isSelected = _currentIndex == index;
     final color = isSelected ? Colors.white : Colors.white.withValues(alpha: 0.4);
-    
+    const labels = ['Home', 'Search', 'Library'];
+
     return Expanded(
       child: GestureDetector(
         onTap: () => _jumpToPage(index),
         behavior: HitTestBehavior.opaque,
-        child: Center(
-          child: Icon(isSelected ? activeIcon : inactiveIcon, color: color, size: 28),
+        child: Semantics(
+          label: labels[index],
+          button: true,
+          selected: isSelected,
+          child: Center(
+            child: Icon(isSelected ? activeIcon : inactiveIcon, color: color, size: 28),
+          ),
         ),
       ),
     );

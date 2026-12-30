@@ -1,0 +1,48 @@
+# Library navigation flow:
+# 1. Open the Library tab (double-tap: the first tap races app restore)
+# 2. Verify the Library screen and its 4 tabs render
+# 3. Switch to the Songs tab and verify the songs list renders
+# 4. Switch to the Playlists tab and assert it renders
+#
+# All taps target named elements (Semantics labels), not coordinates, so the
+# flow works on any screen size.
+appId: com.lxmw.musicapp
+name: library-navigation
+---
+- launchApp:
+    clearState: false
+
+# Give the app time to restore before the first nav tap
+- waitForAnimationToEnd:
+    timeout: 8000
+
+# First tap often races app restore — tap twice
+- tapOn: "Library"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Library"
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# Library screen rendered
+- assertVisible: "Your Library"
+
+# Switch to the Songs tab
+- tapOn:
+    text: "Songs tab.*"
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# Songs tab shows the action row
+- assertVisible: "Play All"
+
+# Switch to the Playlists tab
+- tapOn:
+    text: "Playlists tab.*"
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# Playlists tab renders — assert on playlist content (title and track count
+# merge into one semantics node, so match with a regex)
+- assertVisible:
+    text: "LNMLDM.*"

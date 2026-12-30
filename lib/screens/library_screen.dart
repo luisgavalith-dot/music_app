@@ -238,11 +238,35 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
         unselectedLabelColor: Colors.white60,
         labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
         unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-        tabs: const [
-          Tab(text: '  Songs  '),
-          Tab(text: '  Playlists  '),
-          Tab(text: '  Artists  '),
-          Tab(text: '  Genres  '),
+        tabs: [
+          Tab(
+            child: Semantics(
+              label: 'Songs tab',
+              button: true,
+              child: Text('  Songs  '),
+            ),
+          ),
+          Tab(
+            child: Semantics(
+              label: 'Playlists tab',
+              button: true,
+              child: Text('  Playlists  '),
+            ),
+          ),
+          Tab(
+            child: Semantics(
+              label: 'Artists tab',
+              button: true,
+              child: Text('  Artists  '),
+            ),
+          ),
+          Tab(
+            child: Semantics(
+              label: 'Genres tab',
+              button: true,
+              child: Text('  Genres  '),
+            ),
+          ),
         ],
       ),
     );
@@ -586,7 +610,12 @@ class _LibraryScreenState extends State<LibraryScreen> with SingleTickerProvider
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white54),
+            tooltip: 'Close selection',
+            icon: Semantics(
+              label: 'Close selection',
+              button: true,
+              child: const Icon(Icons.close_rounded, size: 20, color: Colors.white54),
+            ),
             onPressed: () => setState(() {
               _selectionMode = false;
               _selectedSongIds.clear();

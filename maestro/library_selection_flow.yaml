@@ -1,0 +1,57 @@
+# Library selection-mode flow:
+# 1. Open Library → Songs tab
+# 2. Long-press a song row -> selection bar appears ("1 selected")
+# 3. Tap another song -> "2 selected"
+# 4. Close selection mode -> bar gone
+#
+# All taps target named elements (Semantics labels), not coordinates, so the
+# flow works on any screen size. Requires ≥2 songs in the Songs tab.
+appId: com.lxmw.musicapp
+name: library-selection
+---
+- launchApp:
+    clearState: false
+
+- waitForAnimationToEnd:
+    timeout: 8000
+
+- tapOn: "Library"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Library"
+- waitForAnimationToEnd:
+    timeout: 5000
+
+- assertVisible: "Your Library"
+
+# Songs tab
+- tapOn:
+    text: "Songs tab.*"
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible: "Play All"
+
+# Long-press the first song row (title + artist merge into one semantics
+# node, so match with a regex)
+- longPressOn:
+    text: "Sueño Con Tener Una Glock.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+
+# Selection bar appeared
+- assertVisible: "1 selected"
+
+# Tap a second row to add it
+- tapOn:
+    text: "AMOR PROHIBIDO.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "2 selected"
+
+# Exit selection mode via the close button
+- tapOn: "Close selection"
+- waitForAnimationToEnd:
+    timeout: 3000
+
+# Bar gone
+- assertNotVisible: "1 selected"
