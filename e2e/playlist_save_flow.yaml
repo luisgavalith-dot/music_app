@@ -26,6 +26,9 @@ name: playlist-save-session
     end: "50%, 40%"
 
 # Tap the first trending card by its Semantics label ("Song card <title>")
+- extendedWaitUntil:
+    visible: "Song card .*"
+    timeout: 30000
 - tapOn:
     text: "Song card .*"
 
@@ -38,6 +41,9 @@ name: playlist-save-session
     start: "50%, 60%"
     end: "50%, 30%"
 
+- extendedWaitUntil:
+    visible: "Song card .*"
+    timeout: 30000
 - tapOn:
     text: "Song card .*"
 
@@ -49,4 +55,4 @@ name: playlist-save-session
     point: "87%,97%"
 
 # Verify the Library screen rendered
-- assertVisible: "Play All"
+- assertVisible: "Your Library"

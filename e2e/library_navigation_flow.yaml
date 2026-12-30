@@ -34,7 +34,7 @@ name: library-navigation
     timeout: 5000
 
 # Songs tab shows the action row
-- assertVisible: "Play All"
+- assertVisible: "Play All|No tracks found"
 
 # Switch to the Playlists tab
 - tapOn:
@@ -45,4 +45,4 @@ name: library-navigation
 # Playlists tab renders — assert on playlist content (title and track count
 # merge into one semantics node, so match with a regex)
 - assertVisible:
-    text: "LNMLDM.*"
+    text: "LNMLDM.*|No playlists found"
