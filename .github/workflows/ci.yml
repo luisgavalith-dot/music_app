@@ -32,6 +32,10 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+        with:
+          # flutter build compiles android/app/src/main/cpp/whisper.cpp via CMake;
+          # without the submodule ggml.c is missing and the configure step fails.
+          submodules: recursive
 
       - uses: actions/setup-java@v4
         with:
