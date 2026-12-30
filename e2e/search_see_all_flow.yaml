@@ -1,0 +1,41 @@
+# Search see-all flow:
+# 1. Search a query with more than 4 song results
+# 2. Overview shows the first songs + a "See all Songs" button
+# 3. Tap it and verify the full songs list renders
+# Requires the app built with SemanticsBinding.ensureSemantics() in main()
+# so Maestro can see Flutter's content-desc labels.
+appId: com.lxmw.musicapp
+name: search-see-all-flow
+---
+- launchApp:
+    clearState: false
+
+- waitForAnimationToEnd:
+    timeout: 8000
+
+# Go to Search
+- tapOn: "Search"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Search"
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# Search
+- tapOn:
+    text: "Songs, artists, mixes.*"
+- inputText: "Bad Bunny"
+- pressKey: enter
+- waitForAnimationToEnd:
+    timeout: 15000
+
+# Overview shows the see-all button for Songs
+- assertVisible: "See all Songs"
+
+# Open the full songs list
+- tapOn: "See all Songs"
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# Full list renders: the overview-only TOP RESULT card is gone
+- assertNotVisible: "TOP RESULT.*"

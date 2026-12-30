@@ -1,0 +1,40 @@
+# Search clear flow:
+# 1. Search a query
+# 2. Tap the clear (X) button in the field
+# 3. Verify the search resets (field empty, results gone)
+# Requires the app built with SemanticsBinding.ensureSemantics() in main()
+# so Maestro can see Flutter's content-desc labels.
+appId: com.lxmw.musicapp
+name: search-clear-flow
+---
+- launchApp:
+    clearState: false
+
+- waitForAnimationToEnd:
+    timeout: 8000
+
+# Go to Search
+- tapOn: "Search"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Search"
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# Search
+- tapOn:
+    text: "Songs, artists, mixes.*"
+- inputText: "Bad Bunny"
+- pressKey: enter
+- waitForAnimationToEnd:
+    timeout: 15000
+- assertVisible: "TOP RESULT.*"
+
+# Clear the search via the X button
+- tapOn: "Clear search"
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# Results gone, field back to hint state
+- assertNotVisible: "TOP RESULT.*"
+- assertVisible: "Songs, artists, mixes.*"

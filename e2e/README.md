@@ -55,6 +55,9 @@ maestro --version
 | `library_navigation_flow.yaml` | Library tab, sub-tab switching (Songs / Playlists) |
 | `library_selection_flow.yaml` | Long-press selection mode: select, multi-select, close |
 | `search_flow.yaml` | Search tab: type query, submit, results render |
+| `search_filters_flow.yaml` | Filter chips: Overview → Songs → back to Overview |
+| `search_see_all_flow.yaml` | "See all Songs" opens the full results list |
+| `search_clear_flow.yaml` | Clear (X) button resets the search |
 
 ## Writing flows — element selectors, not coordinates
 
@@ -66,6 +69,7 @@ labels for everything the flows need:
 - Library sub-tabs: `Songs tab`, `Playlists tab`, `Artists tab`, `Genres tab`
 - Selection bar close button: `Close selection` (tooltip)
 - Song cards: `Song card <title>` (`lib/widgets/song_card.dart`)
+- Search clear button: `Clear search` (`lib/screens/search_screen.dart`)
 
 If you add UI a flow needs to touch, wrap it in `Semantics(label: ...)` (or
 give the IconButton a `tooltip`) so flows can target it by name.

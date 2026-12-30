@@ -1,0 +1,46 @@
+# Search filter-chips flow:
+# 1. Search a query with songs + mixes results
+# 2. Switch to the Songs chip and verify the songs list renders
+# 3. Switch to Mixes and back to Overview
+# Requires the app built with SemanticsBinding.ensureSemantics() in main()
+# so Maestro can see Flutter's content-desc labels.
+appId: com.lxmw.musicapp
+name: search-filters-flow
+---
+- launchApp:
+    clearState: false
+
+- waitForAnimationToEnd:
+    timeout: 8000
+
+# Go to Search
+- tapOn: "Search"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Search"
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# Search
+- tapOn:
+    text: "Songs, artists, mixes.*"
+- inputText: "Bad Bunny"
+- pressKey: enter
+- waitForAnimationToEnd:
+    timeout: 15000
+
+# Overview renders
+- assertVisible: "TOP RESULT.*"
+
+# Switch to the Songs chip
+- tapOn: "Songs"
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible: "SONGS.*"
+
+# Back to Overview (chips only render for non-empty result types, so this
+# query may not have a Mixes chip)
+- tapOn: "Overview"
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible: "TOP RESULT.*"

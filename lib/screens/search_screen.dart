@@ -213,7 +213,15 @@ class _SearchScreenState extends State<SearchScreen> {
                     border: InputBorder.none,
                     prefixIcon: const Icon(Icons.search_rounded, color: Colors.white70, size: 22),
                     suffixIcon: controller.text.isNotEmpty
-                        ? IconButton(icon: const Icon(Icons.close_rounded, color: Colors.white70), onPressed: _resetSearch)
+                        ? IconButton(
+                            tooltip: 'Clear search',
+                            icon: Semantics(
+                              label: 'Clear search',
+                              button: true,
+                              child: const Icon(Icons.close_rounded, color: Colors.white70),
+                            ),
+                            onPressed: _resetSearch,
+                          )
                         : null,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   ),
