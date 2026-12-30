@@ -36,15 +36,15 @@ maestro --version
 
    ```bash
    export PATH="/Applications/Maestro.app/Contents/MacOS:$PATH"   # or ~/.maestro/bin
-   maestro test maestro/playlist_save_flow.yaml
+   maestro test e2e/playlist_save_flow.yaml
    ```
 
    Or run every flow with the runner script (checks emulator + app, prints a
    per-flow summary, exits non-zero on any failure):
 
    ```bash
-   ./maestro/run_e2e.sh
-   # subset: MAESTO_FLOWS="playlist_save_flow.yaml" ./maestro/run_e2e.sh
+   ./e2e/run_e2e.sh
+   # subset: MAESTO_FLOWS="playlist_save_flow.yaml" ./e2e/run_e2e.sh
    ```
 
 ## Flows

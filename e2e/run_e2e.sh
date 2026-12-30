@@ -2,11 +2,11 @@
 # Run all Maestro E2E flows against the booted emulator.
 #
 # Usage:
-#   ./maestro/run_e2e.sh                 # run every maestro/*.yaml
-#   MAESTO_FLOWS="a.yaml b.yaml" ./maestro/run_e2e.sh   # subset
-#   ./maestro/run_e2e.sh --help
+#   ./e2e/run_e2e.sh                 # run every e2e/*.yaml
+#   MAESTO_FLOWS="a.yaml b.yaml" ./e2e/run_e2e.sh   # subset
+#   ./e2e/run_e2e.sh --help
 #
-# Requirements: maestro CLI (see maestro/README.md), a booted emulator with
+# Requirements: maestro CLI (see e2e/README.md), a booted emulator with
 # the app installed (com.lxmw.musicapp).
 
 set -u
@@ -24,7 +24,7 @@ fail() { echo "ERROR: $*" >&2; exit 1; }
 
 # --- Preflight -------------------------------------------------------------
 if ! command -v maestro >/dev/null 2>&1; then
-  fail "maestro not on PATH. Install it (see maestro/README.md):
+  fail "maestro not on PATH. Install it (see e2e/README.md):
   brew install mobile-dev-inc/tap/maestro
   export JAVA_HOME=\$HOME/.sdkman/candidates/java/17.0.18-amzn
   export PATH=\"\$JAVA_HOME/bin:\$HOME/.maestro/bin:\$PATH\""

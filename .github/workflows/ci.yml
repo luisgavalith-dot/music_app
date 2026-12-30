@@ -60,4 +60,4 @@ jobs:
           arch: x86_64
           script: |
             adb install -r build/app/outputs/flutter-apk/app-debug.apk
-            ./maestro/run_e2e.sh
+            ./e2e/run_e2e.sh
