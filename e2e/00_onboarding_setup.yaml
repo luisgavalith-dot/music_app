@@ -9,8 +9,12 @@ name: onboarding-setup
 - launchApp:
     clearState: false
 
-- waitForAnimationToEnd:
-    timeout: 8000
+# First launch on a cold emulator can be slow (Firebase init, service start).
+# Wait until either Onboarding ("GET STARTED") or the main tabs ("Library")
+# are on screen instead of checking after a fixed animation wait.
+- extendedWaitUntil:
+    visible: "GET STARTED|Library"
+    timeout: 30000
 
 # Only present on a fresh install. The other flows launch the app after this
 # flow has saved the profile, so they never see Onboarding again.

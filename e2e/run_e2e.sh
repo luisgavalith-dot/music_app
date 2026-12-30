@@ -77,7 +77,9 @@ for flow in "${flows[@]}"; do
   # Diagnostics: what screen is visible right after the onboarding setup?
   if [[ "$name" == "00_onboarding_setup.yaml" ]]; then
     echo "--- Screen after onboarding setup ---"
-    adb shell uiautomator dump /dev/tty 2>/dev/null \
+    adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -4 || true
+    adb shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | head -4 || true
+    adb shell uiautomator dump /dev/tty 2>&1 \
       | grep -o 'content-desc="[^"]*"' | head -25 || true
   fi
 done
