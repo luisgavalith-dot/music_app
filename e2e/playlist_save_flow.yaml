@@ -25,9 +25,9 @@ name: playlist-save-session
     start: "50%, 80%"
     end: "50%, 40%"
 
-# Tap a trending card by its visible title (accessibility label)
+# Tap the first trending card by its Semantics label ("Song card <title>")
 - tapOn:
-    text: ".*AMOR PROHIBIDO.*"
+    text: "Song card .*"
 
 # Let the song start and the session arm
 - waitForAnimationToEnd:
@@ -39,7 +39,7 @@ name: playlist-save-session
     end: "50%, 30%"
 
 - tapOn:
-    text: ".*Sueño Con Tener Una Glock.*"
+    text: "Song card .*"
 
 - waitForAnimationToEnd:
     timeout: 15000
