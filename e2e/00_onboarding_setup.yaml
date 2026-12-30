@@ -1,0 +1,27 @@
+# Onboarding setup (fresh installs):
+# CI emulators start with empty app data, so the first launch shows the
+# Onboarding screen instead of the Home tabs. Complete it once here so the
+# feature flows can find the bottom navigation. On an already-onboarded
+# emulator the guarded block is skipped and the flow is a no-op.
+appId: com.lxmw.musicapp
+name: onboarding-setup
+---
+- launchApp:
+    clearState: false
+
+- waitForAnimationToEnd:
+    timeout: 8000
+
+# Only present on a fresh install. The other flows launch the app after this
+# flow has saved the profile, so they never see Onboarding again.
+- runFlow:
+    when:
+      visible: "GET STARTED"
+    commands:
+      - tapOn:
+          text: "20[0-9][0-9]"
+          index: 0
+      - tapOn: "Rock"
+      - tapOn: "GET STARTED"
+      - waitForAnimationToEnd:
+          timeout: 8000
