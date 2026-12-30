@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/music_models.dart';
 import '../models/transcription_segment.dart';
 import '../utils/logger.dart';
+import 'api_service.dart';
 import 'audio_decoder_service.dart';
 import 'whisper_ffi.dart';
 
@@ -58,8 +59,30 @@ class WhisperService {
   static const _modelFileName = 'ggml-base.bin';
   static const _cacheDirName = 'whisper_cache';
 
+  static const _defaultModelSha256 =
+      '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898';
+
   String? _modelPath;
   bool _modelReady = false;
+  Future<bool>? _defaultModelFuture;
+
+  /// Ensures the Whisper model is present using the app's model URL.
+  ///
+  /// Startup kicks this off in the background (see main()), and the
+  /// Transcribe action awaits the same future, so a fresh install never
+  /// downloads the ~60 MB model twice. A failed attempt is retried on the
+  /// next call.
+  Future<bool> ensureDefaultModel() {
+    if (_modelReady) return Future.value(true);
+    final inFlight = _defaultModelFuture;
+    if (inFlight != null) return inFlight;
+    final future = ensureModel(
+      modelUrl: '${ApiService.baseUrl}/model/whisper',
+      expectedSha256: _defaultModelSha256,
+    ).whenComplete(() => _defaultModelFuture = null);
+    _defaultModelFuture = future;
+    return future;
+  }
 
   bool get isModelReady => _modelReady;
   String? get modelPath => _modelPath;
