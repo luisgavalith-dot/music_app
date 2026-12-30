@@ -130,6 +130,22 @@ class _PlayerScreenState extends State<PlayerScreen> with TickerProviderStateMix
     }
     setState(() { _isTranscribing = true; _transcriptionSegments = []; });
     try {
+      // Startup starts the model download in the background, so on a fresh
+      // install the user can tap Transcribe before it has finished. Wait on
+      // the same shared download instead of failing with "model not ready".
+      if (!_whisper.isModelReady) {
+        final ready = await _whisper.ensureDefaultModel();
+        if (!mounted) return;
+        if (!ready) {
+          setState(() => _isTranscribing = false);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(AppLocalizations.of(context)!
+                .playerTranscribeError('Whisper model not available')),
+            behavior: SnackBarBehavior.floating,
+          ));
+          return;
+        }
+      }
       await for (final event in _whisper.transcribe(song: song, audioFile: audioFile)) {
         if (!mounted) break;
         switch (event.type) {

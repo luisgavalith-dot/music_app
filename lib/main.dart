@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -24,7 +25,6 @@ import 'screens/onboarding_screen.dart';
 import 'services/youtube_service.dart';
 import 'services/update_service.dart';
 import 'services/profile_service.dart';
-import 'services/api_service.dart';
 import 'widgets/mini_equalizer.dart';
 import 'widgets/mesh_gradient.dart';
 import 'package:audio_session/audio_session.dart';
@@ -36,10 +36,11 @@ void main() async {
   SemanticsBinding.instance.ensureSemantics();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   
-  await WhisperService.instance.ensureModel(
-    modelUrl: '${ApiService.baseUrl}/model/whisper',
-    expectedSha256: '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898',
-  );
+  // The Whisper model (~60 MB) is only needed for the optional Transcribe
+  // action. Start its download in the background and do NOT await it here:
+  // on a fresh install awaiting it kept the app on a blank screen for
+  // minutes (CI e2e flows could not find any widget on first launch).
+  unawaited(WhisperService.instance.ensureDefaultModel());
   
   if (defaultTargetPlatform == TargetPlatform.android) {
     // Initialize YouTube WebView player for background audio playback
