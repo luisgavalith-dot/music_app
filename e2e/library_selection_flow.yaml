@@ -38,19 +38,21 @@ name: library-selection
       visible: "Play All"
     commands:
 
-      # Long-press the first song row (title + artist merge into one semantics
-      # node, so match with a regex)
+      # Long-press the first song row (Semantics label "Song row <title>",
+      # set in song_list_tile.dart)
       - longPressOn:
-          text: "Sueño Con Tener Una Glock.*"
+          text: "Song row .*"
       - waitForAnimationToEnd:
           timeout: 3000
 
       # Selection bar appeared
       - assertVisible: "1 selected"
 
-      # Tap a second row to add it
+      # Tap a second row to add it (match a row other than the first — the
+      # second "Song row" node in the list)
       - tapOn:
-          text: "AMOR PROHIBIDO.*"
+          text: "Song row .*"
+          index: 1
       - waitForAnimationToEnd:
           timeout: 3000
       - assertVisible: "2 selected"

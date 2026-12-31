@@ -1,0 +1,64 @@
+# Recently-played remove flow:
+# 1. Long-press the first Recently Played card on Home
+# 2. Verify the remove confirmation dialog appears
+# 3. Confirm removal and verify the card disappears from the grid
+# Requires the app built with SemanticsBinding.ensureSemantics() in main()
+# so Maestro can see Flutter's content-desc labels.
+appId: com.lxmw.musicapp
+name: recent-remove-playlist
+---
+# Launch the app (keep existing state)
+- launchApp:
+    clearState: false
+
+# Home tab
+- tapOn: "Home"
+
+# Wait for home content to load
+- waitForAnimationToEnd:
+    timeout: 8000
+
+# Seed a playlist if none exists (a previous run of this flow removes them
+# all). The session-save rule needs >=2 songs in the pending queue BEFORE a
+# different-section playback finishes it, so: play two trending songs, then
+# one Suggested song (finishes + saves the 2-song session, re-arms a new one).
+- repeat:
+    times: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible: "Recent playlist .*"
+          file: seed_recent_playlist_flow.yaml
+      - tapOn: "Home"
+      - waitForAnimationToEnd:
+          timeout: 8000
+
+# Long-press the first Recently Played card (Semantics label set in
+# recent_songs_grid.dart)
+- longPressOn:
+    text: "Recent playlist .*"
+
+# Confirm dialog appears
+- assertVisible: "Remove from Recently Played"
+
+# Cancel first — the playlist must survive
+- tapOn: "Cancel"
+- waitForAnimationToEnd:
+    timeout: 3000
+
+# Long-press again and confirm removal this time. Repeat until the grid is
+# empty — earlier runs may have saved several playlists, and each removal
+# only takes one card.
+- repeat:
+    while:
+      visible: "Recent playlist .*"
+    commands:
+      - longPressOn:
+          text: "Recent playlist .*"
+      - assertVisible: "Remove from Recently Played"
+      - tapOn: "Remove"
+      - waitForAnimationToEnd:
+          timeout: 3000
+
+# No cards remain in the grid
+- assertNotVisible: "Recent playlist .*"

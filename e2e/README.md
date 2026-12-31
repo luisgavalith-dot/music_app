@@ -58,6 +58,7 @@ maestro --version
 | `search_filters_flow.yaml` | Filter chips: Overview → Songs → back to Overview |
 | `search_see_all_flow.yaml` | "See all Songs" opens the full results list |
 | `search_clear_flow.yaml` | Clear (X) button resets the search |
+| `recent_remove_flow.yaml` | Long-press a Recently Played card → confirm dialog → remove |
 
 ## Writing flows — element selectors, not coordinates
 
@@ -68,7 +69,10 @@ labels for everything the flows need:
 - Bottom nav: `Home`, `Search`, `Library` (`lib/main.dart` `_navItem`)
 - Library sub-tabs: `Songs tab`, `Playlists tab`, `Artists tab`, `Genres tab`
 - Selection bar close button: `Close selection` (tooltip)
-- Song cards: `Song card <title>` (`lib/widgets/song_card.dart`)
+- Recently Played cards: `Recent playlist <name>` (`lib/widgets/recent_songs_grid.dart`)
+- Mini player: `Open player` (`lib/main.dart`); player Next button: `Next song`, collapse button: `Close player` (`lib/screens/player_screen.dart`)
+- Song cards: `Song card <title>` (`lib/widgets/song_card.dart`); Suggested-section cards: `Suggested song card <title>` (section param on `SongCardList`)
+- Song list rows: `Song row <title>` (`lib/widgets/song_list_tile.dart`)
 - Search clear button: `Clear search` (`lib/screens/search_screen.dart`)
 
 If you add UI a flow needs to touch, wrap it in `Semantics(label: ...)` (or

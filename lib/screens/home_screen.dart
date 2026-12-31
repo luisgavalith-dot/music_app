@@ -56,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _reloadPlaylists() async {
     final playlists = await context.read<MusicPlayerProvider>().loadPlaylists();
-    if (mounted && playlists.length != recentPlaylists.length) {
+    if (mounted) {
       setState(() => recentPlaylists = playlists);
     }
   }
@@ -236,7 +236,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   else if (isLoading && recentPlaylists.isEmpty)
                     _buildShimmerHorizontalList()
                   else
-                    RecentPlaylistsGrid(playlists: recentPlaylists),
+                    RecentPlaylistsGrid(
+                      playlists: recentPlaylists,
+                      onPlaylistRemoved: _reloadPlaylists,
+                    ),
                   
                   const SizedBox(height: 48),
                   
@@ -262,8 +265,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     )
                   else
-                    SongCardList(songs: suggestedSongs),
-                  const SizedBox(height: 180), 
+                    SongCardList(songs: suggestedSongs, section: 'Suggested'),
+                  const SizedBox(height: 180),
                 ]),
               ),
             ),

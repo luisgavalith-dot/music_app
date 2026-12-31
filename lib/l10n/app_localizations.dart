@@ -1360,6 +1360,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Previously played'**
   String get queuePlayed;
+
+  /// No description provided for @recentRemovePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Recently Played'**
+  String get recentRemovePlaylist;
+
+  /// No description provided for @recentRemovePlaylistConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove \"{name}\" from Recently Played? Songs that are not in any other playlist will also be removed from your library.'**
+  String recentRemovePlaylistConfirm(Object name);
+
+  /// No description provided for @recentRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get recentRemove;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

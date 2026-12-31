@@ -244,5 +244,8 @@
   "queueRepeatPaused": "Repetición activada: la cola automática está en pausa",
   "queueEmpty": "No hay más canciones en cola",
   "queueMixPreview": "A continuación · Mix parecido",
-  "queuePlayed": "Reproducidas antes"
+  "queuePlayed": "Reproducidas antes",
+  "recentRemovePlaylist": "Quitar de Reproducidas recientemente",
+  "recentRemovePlaylistConfirm": "¿Quitar \"{name}\" de Reproducidas recientemente? Las canciones que no estén en otra playlist también se quitarán de tu biblioteca.",
+  "recentRemove": "Quitar"
 }

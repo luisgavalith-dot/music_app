@@ -7,7 +7,11 @@ import 'animated_list_item.dart';
 
 class SongCardList extends StatelessWidget {
   final List<Song> songs;
-  const SongCardList({super.key, required this.songs});
+
+  /// Optional section name included in each card's Semantics label
+  /// (e.g. "Suggested") so E2E flows can target a specific home section.
+  final String? section;
+  const SongCardList({super.key, required this.songs, this.section});
 
   @override
   Widget build(BuildContext context) {
@@ -15,8 +19,11 @@ class SongCardList extends StatelessWidget {
       height: 220, // Increased slightly to accommodate new shadows and labels
       child: Selector<MusicPlayerProvider, String?>(
         selector: (_, p) {
-          try { return songs.firstWhere((s) => p.isLoadingAudio(s.id)).id; }
-          catch (_) { return null; }
+          try {
+            return songs.firstWhere((s) => p.isLoadingAudio(s.id)).id;
+          } catch (_) {
+            return null;
+          }
         },
         builder: (context, loadingId, _) => ListView.builder(
           scrollDirection: Axis.horizontal,
@@ -28,9 +35,10 @@ class SongCardList extends StatelessWidget {
             return AnimatedListItem(
               index: index,
               child: SongCard(
-                song: song, 
-                queue: songs, 
-                isLoading: song.id == loadingId
+                song: song,
+                queue: songs,
+                isLoading: song.id == loadingId,
+                section: section,
               ),
             );
           },

@@ -250,5 +250,8 @@
   "queueRepeatPaused": "Repeat is on — auto-queue is paused",
   "queueEmpty": "Nothing queued next",
   "queueMixPreview": "Up Next · Similar Mix",
-  "queuePlayed": "Previously played"
+  "queuePlayed": "Previously played",
+  "recentRemovePlaylist": "Remove from Recently Played",
+  "recentRemovePlaylistConfirm": "Remove \"{name}\" from Recently Played? Songs that are not in any other playlist will also be removed from your library.",
+  "recentRemove": "Remove"
 }

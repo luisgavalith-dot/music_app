@@ -660,4 +660,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queuePlayed => 'Previously played';
+
+  @override
+  String get recentRemovePlaylist => 'Remove from Recently Played';
+
+  @override
+  String recentRemovePlaylistConfirm(Object name) {
+    return 'Remove \"$name\" from Recently Played? Songs that are not in any other playlist will also be removed from your library.';
+  }
+
+  @override
+  String get recentRemove => 'Remove';
 }

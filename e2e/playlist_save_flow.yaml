@@ -37,16 +37,21 @@ name: playlist-save-session
 - waitForAnimationToEnd:
     timeout: 15000
 
-# Play a song from a DIFFERENT section (Suggested row) to finish the session
-- swipe:
-    start: "50%, 60%"
-    end: "50%, 30%"
+# Play a song from a DIFFERENT section (Suggested row) to finish the session.
+# Scroll to the Suggested header first so the tap below lands on a Suggested
+# card, not the same trending card (which would leave the session at 1 song,
+# below the >=2 save threshold).
+- scrollUntilVisible:
+    element:
+      text: "Suggested for You"
+    direction: DOWN
+    timeout: 30000
 
 - extendedWaitUntil:
-    visible: "Song card .*"
+    visible: "Suggested song card .*"
     timeout: 30000
 - tapOn:
-    text: "Song card .*"
+    text: "Suggested song card .*"
 
 - waitForAnimationToEnd:
     timeout: 15000

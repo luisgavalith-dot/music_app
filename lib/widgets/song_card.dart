@@ -11,11 +11,16 @@ class SongCard extends StatefulWidget {
   final List<Song> queue;
   final bool isLoading;
 
+  /// Optional section name (e.g. "Suggested") included in the Semantics
+  /// label so E2E flows can target cards from a specific home section.
+  final String? section;
+
   const SongCard(
       {super.key,
       required this.song,
       required this.queue,
-      this.isLoading = false});
+      this.isLoading = false,
+      this.section});
 
   @override
   State<SongCard> createState() => _SongCardState();
@@ -27,7 +32,9 @@ class _SongCardState extends State<SongCard> {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Song card ${widget.song.title}',
+      label: widget.section != null
+          ? '${widget.section} song card ${widget.song.title}'
+          : 'Song card ${widget.song.title}',
       button: true,
       child: GestureDetector(
         onTapDown: (_) => setState(() => _isPressed = true),

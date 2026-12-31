@@ -1,0 +1,66 @@
+# Seed flow for recent_remove: creates one Recently Played playlist.
+# The session only grows when songs actually play through (each card tap
+# re-arms the session), so: play a trending song, open the player and skip
+# Next twice (each skip records the previous song into the session -> 2+
+# songs), then tap a Suggested card — a different-section playback finishes
+# and saves the >=2-song session. Ends on the Library tab.
+appId: com.lxmw.musicapp
+name: seed-recent-playlist
+---
+- launchApp:
+    clearState: false
+
+- tapOn: "Home"
+- waitForAnimationToEnd:
+    timeout: 8000
+
+# Play a trending song — arms the pending session
+- scrollUntilVisible:
+    element:
+      text: "Song card .*"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    text: "Song card .*"
+- waitForAnimationToEnd:
+    timeout: 15000
+
+# Open the full player via the mini player and skip Next twice — each skip
+# records the previous song into the pending session, growing it past the
+# >=2 save threshold.
+- tapOn: "Open player.*"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Next song"
+- waitForAnimationToEnd:
+    timeout: 15000
+- tapOn: "Next song"
+- waitForAnimationToEnd:
+    timeout: 15000
+
+# Collapse the player (back to Home) and finish the session with a Suggested
+# song from a different section.
+- tapOn: "Close player"
+- waitForAnimationToEnd:
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      text: "Suggested for You"
+    direction: DOWN
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Suggested song card .*"
+    timeout: 30000
+- tapOn:
+    text: "Suggested song card .*"
+- waitForAnimationToEnd:
+    timeout: 15000
+
+# Open Library to verify the app state is consistent
+- extendedWaitUntil:
+    visible: "Library"
+    timeout: 30000
+- tapOn: "Library"
+- extendedWaitUntil:
+    visible: "Your Library"
+    timeout: 15000
