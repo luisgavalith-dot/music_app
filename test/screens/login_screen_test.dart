@@ -74,7 +74,7 @@ void main() {
     final auth = AuthProvider(
       auth: mockAuth,
       googleSignIn: mockGoogle,
-      debugBypassAuth: false,
+      bypassAuth: false,
     );
     await _pumpLogin(tester, auth);
 
@@ -97,7 +97,7 @@ void main() {
     final auth = AuthProvider(
       auth: MockFirebaseAuth(),
       googleSignIn: mockGoogle,
-      debugBypassAuth: false,
+      bypassAuth: false,
     );
     await _pumpLogin(tester, auth);
 
@@ -114,7 +114,7 @@ void main() {
     final auth = AuthProvider(
       auth: MockFirebaseAuth(),
       googleSignIn: mockGoogle,
-      debugBypassAuth: false,
+      bypassAuth: false,
     );
     await _pumpLogin(tester, auth);
 
@@ -132,7 +132,7 @@ void main() {
     final auth = AuthProvider(
       auth: MockFirebaseAuth(),
       googleSignIn: mockGoogle,
-      debugBypassAuth: false,
+      bypassAuth: false,
     );
     await _pumpLogin(tester, auth);
 

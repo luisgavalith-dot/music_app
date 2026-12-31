@@ -1,5 +1,5 @@
 import "package:music_app/utils/logger.dart";
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,8 +25,11 @@ class AuthProvider extends ChangeNotifier {
     FirebaseAuth? auth,
     GoogleSignIn? googleSignIn,
     ApiService? api,
-    this.debugBypassAuth = true,
-  })  : _auth = auth ?? FirebaseAuth.instance,
+    // Bypass only in debug builds: release gets real Firebase auth (working
+    // sign-in/sign-out). Tests pass the flag explicitly when needed.
+    bool? bypassAuth,
+  })  : debugBypassAuth = bypassAuth ?? kDebugMode,
+        _auth = auth ?? FirebaseAuth.instance,
         _googleSignIn = googleSignIn ?? GoogleSignIn(),
         _api = api ?? ApiService() {
     _loadCachedPermissions();
