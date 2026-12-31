@@ -12,7 +12,8 @@ import '../services/audio_handler.dart';
 import '../services/play_history_service.dart';
 import '../services/download_service.dart';
 import '../services/queue_continuation_service.dart';
-import '../services/youtube_service.dart' show YouTubeService, YouTubeRateLimitException;
+import '../services/youtube_service.dart'
+    show YouTubeService, YouTubeRateLimitException;
 import '../services/music_server_service.dart';
 import '../services/profile_service.dart';
 import '../utils/logger.dart';
@@ -49,7 +50,11 @@ abstract class MusicPlayerProvider extends ChangeNotifier {
   Duration get totalDuration;
   Stream<Duration> get positionStream;
 
-  Future<void> playSong(Song song, {List<Song>? queue, Duration? seekTo, bool fromQueue = false, String? searchQuery});
+  Future<void> playSong(Song song,
+      {List<Song>? queue,
+      Duration? seekTo,
+      bool fromQueue = false,
+      String? searchQuery});
   Future<void> playFastMode({required String vibeId, String? subCategoryId});
   Future<void> resumeLastVibe();
   void exitFastMode();
@@ -72,12 +77,14 @@ abstract class MusicPlayerProvider extends ChangeNotifier {
   Future<bool> isLiked(String songId);
   Future<void> toggleLike(Song song);
   Future<bool> removeSongFromLibrary(String songId);
-  Future<List<({Song song, int likedCount, int playCount})>> getMostLiked(List<Song> knownSongs);
+  Future<List<({Song song, int likedCount, int playCount})>> getMostLiked(
+      List<Song> knownSongs);
   Future<void> saveSearch(String query);
   Future<void> deleteSearch(String query);
   Future<List<String>> getSearchHistory();
   Future<void> clearSearchHistory();
   Future<List<Playlist>> loadPlaylists();
+  Future<List<Playlist>> syncPlaylistsFromServer();
   Future<List<Song>> deletePlaylist(String id);
   Future<void> refreshVibes();
   String? get errorMessage;
@@ -91,7 +98,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   final DownloadService _downloadService = DownloadService();
   final MusicServerService _serverService = MusicServerService();
   final ProfileService _profileService = ProfileService();
-  late final QueueContinuationService _continuationService = QueueContinuationService(
+  late final QueueContinuationService _continuationService =
+      QueueContinuationService(
     server: _serverService,
     downloads: _downloadService,
   );
@@ -120,7 +128,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
 
   AuthProvider? _authProvider;
   ThemeProvider? _themeProvider;
-  
+
   void setAuthProvider(AuthProvider auth) => _authProvider = auth;
   void setThemeProvider(ThemeProvider theme) => _themeProvider = theme;
 
@@ -139,9 +147,9 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   bool _isRecoveringFromStall = false;
   Duration _lastRestoredPosition = Duration.zero;
   Duration _lastPosition = Duration.zero;
-  
+
   Song? _currentSong;
-  
+
   List<Song> _normalQueue = [];
   int _normalIndex = 0;
   List<Song> _vibeQueue = [];
@@ -192,7 +200,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   @override
   String? get errorMessage => _errorMessage;
   @override
-  void clearError() { _errorMessage = null; notifyListeners(); }
+  void clearError() {
+    _errorMessage = null;
+    notifyListeners();
+  }
 
   @override
   Color? get dominantColor => _dominantColor;
@@ -240,13 +251,17 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   bool get autoAddSuggestions => _autoAddSuggestions;
 
   @override
-  bool get isPlaying => _isInitialized ? _audioHandler.playbackState.value.playing : false;
+  bool get isPlaying =>
+      _isInitialized ? _audioHandler.playbackState.value.playing : false;
   @override
-  Duration get currentPosition => _isInitialized ? _audioHandler.currentPosition : Duration.zero;
+  Duration get currentPosition =>
+      _isInitialized ? _audioHandler.currentPosition : Duration.zero;
   @override
-  Duration get totalDuration => _isInitialized ? _audioHandler.duration : Duration.zero;
+  Duration get totalDuration =>
+      _isInitialized ? _audioHandler.duration : Duration.zero;
   @override
-  Stream<Duration> get positionStream => _isInitialized ? _audioHandler.positionStream : const Stream.empty();
+  Stream<Duration> get positionStream =>
+      _isInitialized ? _audioHandler.positionStream : const Stream.empty();
 
   MusicPlayerProviderImpl() {
     _init();
@@ -279,10 +294,16 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       _autoAddSuggestions = prefs.getBool(_autoAddSuggestionsKey) ?? true;
       refreshVibes();
 
+      // Two-way playlist sync: pull server playlists into the local store
+      // (no-op without a signed-in Firebase user; never throws).
+      unawaited(syncPlaylistsFromServer());
+
       _isInitialized = true;
-      
+
       _positionSub = _audioHandler.positionStream.listen((position) {
-        if (!_isSwitchingSong && position > Duration.zero) _lastPosition = position;
+        if (!_isSwitchingSong && position > Duration.zero) {
+          _lastPosition = position;
+        }
         // Fallback for just_audio (downloads) only: detect end-of-song via
         // position when the completed state is not emitted. The YouTube
         // WebView path reports completion through state 0 (ended); its
@@ -297,8 +318,11 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           // Truncated-int comparison: position 4:59.9 vs duration 5:00 both
           // truncate to 300, so a song could be marked complete up to a full
           // second early. Require the position to actually reach the duration.
-          if (duration > Duration.zero && position >= duration && _currentSong?.id != _lastCompletedSongId) {
-            rlog('[MusicPlayer] position-fallback completion: ${_currentSong?.title} at ${position.inSeconds}s/${duration.inSeconds}s');
+          if (duration > Duration.zero &&
+              position >= duration &&
+              _currentSong?.id != _lastCompletedSongId) {
+            rlog(
+                '[MusicPlayer] position-fallback completion: ${_currentSong?.title} at ${position.inSeconds}s/${duration.inSeconds}s');
             _lastCompletedSongId = _currentSong?.id;
             _recordSessionPlay(_currentSong!, position.inSeconds);
             Future.delayed(const Duration(milliseconds: 500), () {
@@ -309,12 +333,16 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       });
 
       _durationSub = _audioHandler.durationStream.listen((duration) {
-        if (duration != null && duration > Duration.zero && _currentSong != null) {
+        if (duration != null &&
+            duration > Duration.zero &&
+            _currentSong != null) {
           final current = _audioHandler.mediaItem.value;
-          if (current != null && (current.duration == null || current.duration == Duration.zero)) {
+          if (current != null &&
+              (current.duration == null || current.duration == Duration.zero)) {
             _audioHandler.mediaItem.add(current.copyWith(duration: duration));
             // Force playbackState update so Bluetooth refreshes metadata
-            _audioHandler.playbackState.add(_audioHandler.playbackState.value.copyWith(
+            _audioHandler.playbackState
+                .add(_audioHandler.playbackState.value.copyWith(
               updatePosition: _audioHandler.currentPosition,
             ));
           }
@@ -323,7 +351,9 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       });
 
       _playbackStateSub = _audioHandler.playbackState.listen((state) {
-        if (state.processingState == AudioProcessingState.completed && !_isSwitchingSong && !_isTransitioning) {
+        if (state.processingState == AudioProcessingState.completed &&
+            !_isSwitchingSong &&
+            !_isTransitioning) {
           final completedSongId = _currentSong?.id;
           if (completedSongId == _lastCompletedSongId) return;
           final duration = totalDuration;
@@ -342,7 +372,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
               ? played >= (durationSec - 15) || played >= (durationSec * 0.8)
               : played >= 20;
           if (completedSongId != null && (isWebView || wasPlaying) && nearEnd) {
-            rlog('[MusicPlayer] completed-state advance: ${_currentSong?.title} played=${played}s/${durationSec}s webview=$isWebView');
+            rlog(
+                '[MusicPlayer] completed-state advance: ${_currentSong?.title} played=${played}s/${durationSec}s webview=$isWebView');
             _lastCompletedSongId = completedSongId;
             _recordSessionPlay(_currentSong!, _lastPosition.inSeconds);
             _markPendingPlaylistLiked(_currentSong!, _lastPosition.inSeconds);
@@ -350,7 +381,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
               if (_currentSong?.id != completedSongId) return;
               // The song may have been replayed/seeked within the delay —
               // only advance if it is still in a completed state.
-              if (_audioHandler.playbackState.value.processingState != AudioProcessingState.completed) return;
+              if (_audioHandler.playbackState.value.processingState !=
+                  AudioProcessingState.completed) {
+                return;
+              }
               if (_isRateLimited) {
                 _isRateLimited = false;
                 _onRateLimit?.call();
@@ -368,13 +402,17 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
             // Spurious "ended" far from the song's real end (YouTube embed
             // stopped early). Don't skip — resume from where it stopped so
             // the rest of the song still plays.
-            rlog('[MusicPlayer] Spurious ended at ${played}s/${durationSec}s — resuming $_currentSong');
+            rlog(
+                '[MusicPlayer] Spurious ended at ${played}s/${durationSec}s — resuming $_currentSong');
             _lastCompletedSongId = null;
             _audioHandler.play();
           }
         }
 
-        if (state.processingState == AudioProcessingState.buffering && state.playing && !_isRecoveringFromStall && _loadingAudioIds.isEmpty) {
+        if (state.processingState == AudioProcessingState.buffering &&
+            state.playing &&
+            !_isRecoveringFromStall &&
+            _loadingAudioIds.isEmpty) {
           _stallTimer ??= Timer(const Duration(seconds: 30), () {
             final posNow = currentPosition.inSeconds;
             if (posNow <= _lastPosition.inSeconds + 2) {
@@ -432,10 +470,11 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
           _updateDominantColor(_currentSong?.imageUrl);
         }
       }
-      
+
       _updateAudioHandlerQueue();
       notifyListeners();
-      _connectivitySub = Connectivity().onConnectivityChanged.listen(_onConnectivityChanged);
+      _connectivitySub =
+          Connectivity().onConnectivityChanged.listen(_onConnectivityChanged);
     } catch (e, st) {
       rlog('[MusicPlayerProvider] _init ERROR: $e\n$st');
     }
@@ -448,12 +487,14 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   bool _isOfflineMode = false;
 
   void _onConnectivityChanged(List<ConnectivityResult> results) {
-    final hasInternet = results.any((c) =>
-        c == ConnectivityResult.wifi || c == ConnectivityResult.mobile);
+    final hasInternet = results.any(
+        (c) => c == ConnectivityResult.wifi || c == ConnectivityResult.mobile);
 
     if (!hasInternet && !_isOfflineMode) {
       _isOfflineMode = true;
-      if (_currentSong != null && !(_currentSong!.audioUrl.startsWith('/') || _currentSong!.audioUrl.startsWith('file://'))) {
+      if (_currentSong != null &&
+          !(_currentSong!.audioUrl.startsWith('/') ||
+              _currentSong!.audioUrl.startsWith('file://'))) {
         _songBeforeOffline = _currentSong;
         _queueBeforeOffline = List.from(_normalQueue);
         _indexBeforeOffline = _normalIndex;
@@ -461,8 +502,11 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         final buffered = _audioHandler.playbackState.value.bufferedPosition;
         final pos = currentPosition;
         final remaining = buffered - pos;
-        final delay = remaining > const Duration(seconds: 2) ? remaining - const Duration(seconds: 1) : Duration.zero;
-        rlog('[MusicPlayerProvider] internet lost, buffered ${remaining.inSeconds}s ahead, switching in ${delay.inSeconds}s');
+        final delay = remaining > const Duration(seconds: 2)
+            ? remaining - const Duration(seconds: 1)
+            : Duration.zero;
+        rlog(
+            '[MusicPlayerProvider] internet lost, buffered ${remaining.inSeconds}s ahead, switching in ${delay.inSeconds}s');
         Future.delayed(delay, () {
           if (_isOfflineMode && _songBeforeOffline != null) {
             _positionBeforeOffline = currentPosition;
@@ -473,7 +517,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     } else if (hasInternet && _isOfflineMode) {
       _isOfflineMode = false;
       if (_songBeforeOffline != null) {
-        rlog('[MusicPlayerProvider] internet back, resuming ${_songBeforeOffline!.title}');
+        rlog(
+            '[MusicPlayerProvider] internet back, resuming ${_songBeforeOffline!.title}');
         final song = _songBeforeOffline!;
         final pos = _positionBeforeOffline;
         _songBeforeOffline = null;
@@ -529,10 +574,10 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         NetworkImage(imageUrl),
         size: const Size(100, 100),
       );
-      
-      final color = generator.vibrantColor?.color ?? 
-                    generator.lightVibrantColor?.color ?? 
-                    generator.dominantColor?.color;
+
+      final color = generator.vibrantColor?.color ??
+          generator.lightVibrantColor?.color ??
+          generator.dominantColor?.color;
 
       if (_dominantColorCache.length >= 40) {
         _dominantColorCache.remove(_dominantColorCache.keys.first);
@@ -565,7 +610,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       }
 
       final position = currentPosition;
-      if (!song.audioUrl.startsWith('/') && !song.audioUrl.startsWith('file://')) {
+      if (!song.audioUrl.startsWith('/') &&
+          !song.audioUrl.startsWith('file://')) {
         song.audioUrl = '';
       }
       await playSong(song, seekTo: position);
@@ -597,11 +643,13 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   Future<void> _handleEmbeddingError(String videoId) async {
     final song = _currentSong;
     if (song == null || song.id != videoId) return;
-    rlog('[MusicPlayer] Embedding disabled for $videoId — skipping to next song');
+    rlog(
+        '[MusicPlayer] Embedding disabled for $videoId — skipping to next song');
     nextSong();
   }
 
-  Future<void> _handleStreamUrlFailure(Song song, {bool fromQueue = false}) async {
+  Future<void> _handleStreamUrlFailure(Song song,
+      {bool fromQueue = false}) async {
     if (_isHandlingStreamFailure) return;
     _isHandlingStreamFailure = true;
 
@@ -611,7 +659,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       _isHandlingStreamFailure = false;
       // Surface the give-up instead of failing silently: the user sees why
       // playback stopped and can retry manually.
-      _errorMessage = 'Playback stopped — several songs failed to load. Check your connection and try again.';
+      _errorMessage =
+          'Playback stopped — several songs failed to load. Check your connection and try again.';
       _audioHandler.pause();
       _notifyNow();
       return;
@@ -646,10 +695,14 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   void _removeFromQueue(Song song) {
     if (_isFastModeActive) {
       _vibeQueue.removeWhere((s) => s.id == song.id);
-      if (_vibeIndex >= _vibeQueue.length) _vibeIndex = _vibeQueue.isEmpty ? 0 : _vibeQueue.length - 1;
+      if (_vibeIndex >= _vibeQueue.length) {
+        _vibeIndex = _vibeQueue.isEmpty ? 0 : _vibeQueue.length - 1;
+      }
     } else {
       _normalQueue.removeWhere((s) => s.id == song.id);
-      if (_normalIndex >= _normalQueue.length) _normalIndex = _normalQueue.isEmpty ? 0 : _normalQueue.length - 1;
+      if (_normalIndex >= _normalQueue.length) {
+        _normalIndex = _normalQueue.isEmpty ? 0 : _normalQueue.length - 1;
+      }
     }
     _updateAudioHandlerQueue();
     notifyListeners();
@@ -657,7 +710,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
 
   Future<void> _fetchAlternative(Song failedSong) async {
     try {
-      final id = failedSong.serverId.isNotEmpty ? failedSong.serverId : failedSong.id;
+      final id =
+          failedSong.serverId.isNotEmpty ? failedSong.serverId : failedSong.id;
       var alternative = await _serverService.findAlternative(id);
       if (alternative == null) return;
       if (alternative.id.isEmpty && alternative.serverId.isNotEmpty) {
@@ -666,7 +720,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
 
       final currentQueue = _isFastModeActive ? _vibeQueue : _normalQueue;
 
-      final existingIdx = currentQueue.indexWhere((s) => s.serverId.isNotEmpty && s.serverId == alternative!.serverId);
+      final existingIdx = currentQueue.indexWhere(
+          (s) => s.serverId.isNotEmpty && s.serverId == alternative!.serverId);
       if (existingIdx >= 0) {
         await _youtubeService.clearStreamUrlCache(currentQueue[existingIdx].id);
         currentQueue[existingIdx] = alternative;
@@ -693,7 +748,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       }
 
       if (alternative.serverId.isNotEmpty) {
-        await _historyService.updatePlaylistSong(alternative.serverId, alternative.id, alternative.audioUrl);
+        await _historyService.updatePlaylistSong(
+            alternative.serverId, alternative.id, alternative.audioUrl);
       }
     } catch (e) {
       rlog('[MusicPlayerProvider] fetchAlternative error: $e');
@@ -701,7 +757,11 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   }
 
   @override
-  Future<void> playSong(Song song, {List<Song>? queue, Duration? seekTo, bool fromQueue = false, String? searchQuery}) async {
+  Future<void> playSong(Song song,
+      {List<Song>? queue,
+      Duration? seekTo,
+      bool fromQueue = false,
+      String? searchQuery}) async {
     if (!_isInitialized) {
       _pendingSong = song;
       _pendingQueue = queue;
@@ -713,10 +773,12 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       notifyListeners();
       return;
     }
-    
-    final isCompleted = _audioHandler.playbackState.value.processingState == AudioProcessingState.completed;
+
+    final isCompleted = _audioHandler.playbackState.value.processingState ==
+        AudioProcessingState.completed;
     if (_currentSong?.id == song.id && isPlaying && !isCompleted) return;
-    rlog('[MusicPlayer] playSong: "${song.title}" fromQueue=$fromQueue seekTo=${seekTo?.inSeconds}s prev="${_currentSong?.title}"');
+    rlog(
+        '[MusicPlayer] playSong: "${song.title}" fromQueue=$fromQueue seekTo=${seekTo?.inSeconds}s prev="${_currentSong?.title}"');
 
     // Invalidate any continuation prefetched for the previous track.
     _continuationGeneration++;
@@ -736,7 +798,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       _recordSessionPlay(previousSong, previousPosition);
       _markPendingPlaylistLiked(previousSong, previousPosition);
     }
-    
+
     _isTransitioning = true;
     notifyListeners();
 
@@ -809,7 +871,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       _audioHandler.nextEnabled = false;
       notifyListeners();
       try {
-        audioUrl = await _youtubeService.getPlayableAudioPath(song.id, serverId: song.serverId, song: song);
+        audioUrl = await _youtubeService.getPlayableAudioPath(song.id,
+            serverId: song.serverId, song: song);
         song.audioUrl = audioUrl;
       } on YouTubeRateLimitException {
         _isRateLimited = true;
@@ -833,7 +896,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         return;
       }
     }
-    
+
     final mediaItem = MediaItem(
       id: song.id,
       title: song.title,
@@ -854,9 +917,12 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       // WebView path: pass the start offset into the IFrame load itself so
       // the song resumes at the saved position (a post-load seek races the
       // player on fresh start). Local files keep the explicit seek.
-      final isWebViewUrl = !audioUrl.startsWith('/') && !audioUrl.startsWith('file://') && audioUrl.startsWith('yt:');
+      final isWebViewUrl = !audioUrl.startsWith('/') &&
+          !audioUrl.startsWith('file://') &&
+          audioUrl.startsWith('yt:');
       await _audioHandler.setAudioSource(
-        audioUrl, mediaItem,
+        audioUrl,
+        mediaItem,
         videoId: song.id,
         start: isWebViewUrl ? seekTo : null,
       );
@@ -885,7 +951,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     } finally {
       _isSwitchingSong = false;
     }
-    
+
     _historyService.savePosition(song, 0);
     _startPositionSaveTimer(song);
     notifyListeners();
@@ -913,7 +979,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   @override
   void reorderQueue(int oldIndex, int newIndex) {
     if (newIndex > oldIndex) newIndex -= 1;
-    
+
     if (_isFastModeActive) {
       final song = _vibeQueue.removeAt(oldIndex);
       _vibeQueue.insert(newIndex, song);
@@ -961,7 +1027,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   }
 
   @override
-  Future<void> playFastMode({required String vibeId, String? subCategoryId}) async {
+  Future<void> playFastMode(
+      {required String vibeId, String? subCategoryId}) async {
     _userProfile ??= await _profileService.getProfile();
 
     _activeVibeId = vibeId;
@@ -972,7 +1039,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
 
     final hasPreviousSongs = _vibeQueue.isNotEmpty;
     if (hasPreviousSongs) {
-      _vibePlayedIds.clear(); 
+      _vibePlayedIds.clear();
       final song = _pickVibeSong();
       _vibeIndex = 0;
       _updateAudioHandlerQueue();
@@ -983,11 +1050,13 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       notifyListeners();
     }
 
-    _fetchVibeInBackground(vibeId, subCategoryId, playImmediately: !hasPreviousSongs);
+    _fetchVibeInBackground(vibeId, subCategoryId,
+        playImmediately: !hasPreviousSongs);
   }
 
   Song _pickVibeSong() {
-    final unplayed = _vibeQueue.where((s) => !_vibePlayedIds.contains(s.id)).toList();
+    final unplayed =
+        _vibeQueue.where((s) => !_vibePlayedIds.contains(s.id)).toList();
     if (unplayed.isEmpty) {
       _vibePlayedIds.clear();
       return (_vibeQueue.toList()..shuffle()).first;
@@ -996,7 +1065,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     return unplayed.first;
   }
 
-  Future<void> _fetchVibeInBackground(String vibeId, String? subCategoryId, {bool playImmediately = false}) async {
+  Future<void> _fetchVibeInBackground(String vibeId, String? subCategoryId,
+      {bool playImmediately = false}) async {
     try {
       _isFetchingVibe = true;
       notifyListeners();
@@ -1007,7 +1077,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       );
       if (songs.isNotEmpty) {
         _vibeQueue = songs;
-        _vibePlayedIds.clear(); 
+        _vibePlayedIds.clear();
         _vibeIndex = 0;
         _historyService.saveVibeQueue(_vibeQueue, _vibeIndex);
         _updateAudioHandlerQueue();
@@ -1046,10 +1116,13 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         _vibeIndex = savedQ.currentIndex;
         _updateAudioHandlerQueue();
         notifyListeners();
-        final pos = await _historyService.getLastPosition(_vibeQueue[_vibeIndex].id);
-        await playSong(_vibeQueue[_vibeIndex], fromQueue: true, seekTo: pos > 0 ? Duration(seconds: pos) : null);
+        final pos =
+            await _historyService.getLastPosition(_vibeQueue[_vibeIndex].id);
+        await playSong(_vibeQueue[_vibeIndex],
+            fromQueue: true, seekTo: pos > 0 ? Duration(seconds: pos) : null);
       } else {
-        await playFastMode(vibeId: state.vibeId, subCategoryId: state.subCategoryId);
+        await playFastMode(
+            vibeId: state.vibeId, subCategoryId: state.subCategoryId);
       }
     }
   }
@@ -1081,7 +1154,6 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   String? _errorMessage;
   String? _lastCompletedSongId;
 
-
   @override
   Future<void> pause() async {
     if (!_isInitialized) return;
@@ -1097,9 +1169,12 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   @override
   Future<void> resume() async {
     if (!_isInitialized) return;
-    if (_currentSong != null && !_audioHandler.playbackState.value.playing &&
-        _audioHandler.playbackState.value.processingState == AudioProcessingState.idle) {
-      final seekTo = _lastRestoredPosition > Duration.zero ? _lastRestoredPosition : null;
+    if (_currentSong != null &&
+        !_audioHandler.playbackState.value.playing &&
+        _audioHandler.playbackState.value.processingState ==
+            AudioProcessingState.idle) {
+      final seekTo =
+          _lastRestoredPosition > Duration.zero ? _lastRestoredPosition : null;
       _lastRestoredPosition = Duration.zero;
       await playSong(_currentSong!, fromQueue: true, seekTo: seekTo);
       return;
@@ -1297,7 +1372,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     if (!_isInitialized) return;
     final currentQueue = queue;
     var index = currentIndex;
-    
+
     if (currentQueue.isNotEmpty && index > 0) {
       index--;
       if (_isFastModeActive) {
@@ -1359,7 +1434,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       // Try server first (avoids device-IP bot detection from Google)
       final song = _currentSong!;
       final serverId = song.serverId.isNotEmpty ? song.serverId : song.id;
-      final serverSuggestions = await _serverService.generatePlaylist(serverId, limit: 8);
+      final serverSuggestions =
+          await _serverService.generatePlaylist(serverId, limit: 8);
       if (serverSuggestions.isNotEmpty) {
         final queued = queue.map((s) => s.id).toSet();
         _suggestedSongs = serverSuggestions
@@ -1369,7 +1445,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
         return;
       }
       // Fallback to client-side
-      _suggestedSongs = await _youtubeService.getSuggestedSongs(song.id, maxResults: 5);
+      _suggestedSongs =
+          await _youtubeService.getSuggestedSongs(song.id, maxResults: 5);
     } catch (e) {
       rlog('Error fetching suggestions: $e');
     } finally {
@@ -1377,7 +1454,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       notifyListeners();
     }
   }
-  
+
   @override
   Future<void> fetchSuggestions() async {
     _suggestedSongs = [];
@@ -1394,7 +1471,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   }
 
   @override
-  Future<List<Song>> getMostLikedFromHistory() => _historyService.getMostLikedSongs();
+  Future<List<Song>> getMostLikedFromHistory() =>
+      _historyService.getMostLikedSongs();
   @override
   Future<List<Song>> getRecentSongs() => _historyService.getRecentSongs();
   @override
@@ -1416,7 +1494,8 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   }
 
   @override
-  Future<List<({Song song, int likedCount, int playCount})>> getMostLiked(List<Song> knownSongs) =>
+  Future<List<({Song song, int likedCount, int playCount})>> getMostLiked(
+          List<Song> knownSongs) =>
       _historyService.getMostLiked(knownSongs);
 
   @override
@@ -1424,7 +1503,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     await _historyService.saveSearch(query);
     notifyListeners();
   }
-  
+
   @override
   Future<void> deleteSearch(String query) async {
     await _historyService.deleteSearch(query);
@@ -1444,8 +1523,13 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   @override
   Future<List<Playlist>> loadPlaylists() => _historyService.loadPlaylists();
   @override
-  Future<List<Song>> deletePlaylist(String id) => _historyService.deletePlaylist(id);
-  
+  Future<List<Song>> deletePlaylist(String id) =>
+      _historyService.deletePlaylist(id);
+
+  @override
+  Future<List<Playlist>> syncPlaylistsFromServer() =>
+      _historyService.syncPlaylistsFromServer();
+
   @override
   void addSuggestedToQueue(Song song) {
     if (!queue.contains(song)) {
@@ -1464,7 +1548,7 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
       notifyListeners();
     }
   }
-  
+
   @override
   void clearSuggestions() {
     _suggestedSongs = [];
@@ -1491,7 +1575,6 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
     super.dispose();
   }
 
-
   void _markPendingPlaylistLiked(Song song, int listenedSeconds) {
     _pendingPlaylist.markLiked(song, listenedSeconds);
   }
@@ -1515,13 +1598,16 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
   void _updateAudioHandlerQueue() {
     if (!_isInitialized) return;
     final currentQueue = queue;
-    final mediaItems = currentQueue.map((song) => MediaItem(
-      id: song.id,
-      title: song.title,
-      artist: song.artist,
-      artUri: song.imageUrl.isNotEmpty ? Uri.tryParse(song.imageUrl) : null,
-      duration: song.duration,
-    )).toList();
+    final mediaItems = currentQueue
+        .map((song) => MediaItem(
+              id: song.id,
+              title: song.title,
+              artist: song.artist,
+              artUri:
+                  song.imageUrl.isNotEmpty ? Uri.tryParse(song.imageUrl) : null,
+              duration: song.duration,
+            ))
+        .toList();
     _audioHandler.queue.add(mediaItems);
   }
 }
@@ -1536,10 +1622,14 @@ const List<Vibe> availableVibes = [
     color: Colors.teal,
     subCategories: [
       VibeSubCategory(labelKey: 'vibe_chill_lofi', label: 'Lofi', icon: '🎧'),
-      VibeSubCategory(labelKey: 'vibe_chill_acoustic', label: 'Acústico', icon: '🎸'),
-      VibeSubCategory(labelKey: 'vibe_chill_ambient', label: 'Ambiental', icon: '🌊'),
-      VibeSubCategory(labelKey: 'vibe_chill_jazz', label: 'Jazz suave', icon: '🎷'),
-      VibeSubCategory(labelKey: 'vibe_chill_nature', label: 'Naturaleza', icon: '🌿'),
+      VibeSubCategory(
+          labelKey: 'vibe_chill_acoustic', label: 'Acústico', icon: '🎸'),
+      VibeSubCategory(
+          labelKey: 'vibe_chill_ambient', label: 'Ambiental', icon: '🌊'),
+      VibeSubCategory(
+          labelKey: 'vibe_chill_jazz', label: 'Jazz suave', icon: '🎷'),
+      VibeSubCategory(
+          labelKey: 'vibe_chill_nature', label: 'Naturaleza', icon: '🌿'),
       VibeSubCategory(labelKey: 'vibe_chill_piano', label: 'Piano', icon: '🎹'),
       VibeSubCategory(labelKey: 'vibe_chill_yoga', label: 'Yoga', icon: '🧘'),
     ],

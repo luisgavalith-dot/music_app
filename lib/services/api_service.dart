@@ -10,7 +10,8 @@ class ApiException implements Exception {
   factory ApiException.fromResponse(http.Response res) {
     try {
       final body = jsonDecode(res.body);
-      return ApiException(res.statusCode, body['message']?.toString() ?? 'Unknown error');
+      return ApiException(
+          res.statusCode, body['message']?.toString() ?? 'Unknown error');
     } catch (_) {
       return ApiException(res.statusCode, res.body);
     }
@@ -20,13 +21,21 @@ class ApiException implements Exception {
 }
 
 class ApiService {
-  static const String baseUrl = 'https://music-app-server-950104611859.us-central1.run.app';
+  static const String baseUrl =
+      'https://music-app-server-950104611859.us-central1.run.app';
   final http.Client _client;
 
-  ApiService({http.Client? client}) : _client = client ?? http.Client();
+  /// Injectable token provider (defaults to FirebaseAuth) so tests can run
+  /// without an initialized Firebase app.
+  final Future<String?> Function()? tokenProvider;
 
-  Future<String?> _getToken() async =>
-      FirebaseAuth.instance.currentUser?.getIdToken();
+  ApiService({http.Client? client, this.tokenProvider})
+      : _client = client ?? http.Client();
+
+  Future<String?> _getToken() async {
+    if (tokenProvider != null) return tokenProvider!();
+    return FirebaseAuth.instance.currentUser?.getIdToken();
+  }
 
   Future<Map<String, String>> _headers({bool requiresAuth = true}) async {
     final headers = <String, String>{'Content-Type': 'application/json'};
@@ -37,11 +46,15 @@ class ApiService {
     return headers;
   }
 
-  Future<dynamic> get(String path, {bool requiresAuth = true, Duration timeout = const Duration(seconds: 15)}) async {
-    final res = await _client.get(
-      Uri.parse('$baseUrl$path'),
-      headers: await _headers(requiresAuth: requiresAuth),
-    ).timeout(timeout);
+  Future<dynamic> get(String path,
+      {bool requiresAuth = true,
+      Duration timeout = const Duration(seconds: 15)}) async {
+    final res = await _client
+        .get(
+          Uri.parse('$baseUrl$path'),
+          headers: await _headers(requiresAuth: requiresAuth),
+        )
+        .timeout(timeout);
     if (res.statusCode >= 400) {
       if (!path.contains('error-report')) {
         ErrorReportingService.instance.report(
@@ -56,12 +69,17 @@ class ApiService {
     return jsonDecode(res.body);
   }
 
-  Future<dynamic> post(String path, {Map<String, dynamic>? body, bool requiresAuth = true, Duration timeout = const Duration(seconds: 15)}) async {
-    final res = await _client.post(
-      Uri.parse('$baseUrl$path'),
-      headers: await _headers(requiresAuth: requiresAuth),
-      body: body != null ? jsonEncode(body) : null,
-    ).timeout(timeout);
+  Future<dynamic> post(String path,
+      {Map<String, dynamic>? body,
+      bool requiresAuth = true,
+      Duration timeout = const Duration(seconds: 15)}) async {
+    final res = await _client
+        .post(
+          Uri.parse('$baseUrl$path'),
+          headers: await _headers(requiresAuth: requiresAuth),
+          body: body != null ? jsonEncode(body) : null,
+        )
+        .timeout(timeout);
     if (res.statusCode >= 400) {
       if (!path.contains('error-report')) {
         ErrorReportingService.instance.report(
@@ -78,11 +96,15 @@ class ApiService {
     return jsonDecode(res.body);
   }
 
-  Future<void> delete(String path, {bool requiresAuth = true, Duration timeout = const Duration(seconds: 15)}) async {
-    final res = await _client.delete(
-      Uri.parse('$baseUrl$path'),
-      headers: await _headers(requiresAuth: requiresAuth),
-    ).timeout(timeout);
+  Future<void> delete(String path,
+      {bool requiresAuth = true,
+      Duration timeout = const Duration(seconds: 15)}) async {
+    final res = await _client
+        .delete(
+          Uri.parse('$baseUrl$path'),
+          headers: await _headers(requiresAuth: requiresAuth),
+        )
+        .timeout(timeout);
     if (res.statusCode >= 400) throw ApiException.fromResponse(res);
   }
 }

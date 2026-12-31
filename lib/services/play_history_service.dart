@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/music_models.dart';
+import 'playlist_sync_service.dart';
 
 /// Single source of truth for play history and state persistence.
 class PlayHistoryService {
+  /// Server sync (fire-and-forget; dormant without a signed-in Firebase user).
+  final PlaylistSyncService sync = PlaylistSyncService();
+
   static const _historyKey = 'play_history';
   static const _songsKey = 'known_songs';
   static const _queueKey = 'saved_queue';
@@ -18,14 +23,20 @@ class PlayHistoryService {
   Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
 
   Map<String, dynamic> _songToMap(Song song) => {
-    'id': song.id, 'serverId': song.serverId, 'title': song.title, 'artist': song.artist,
-    'album': song.album, 'imageUrl': song.imageUrl,
-    'audioUrl': '', 'originalName': song.originalName,
-    'duration': song.duration.inSeconds,
-    'genres': song.genres, 'type': song.type.name,
-    if (song.releaseDate != null)
-      'releaseDate': song.releaseDate!.toIso8601String(),
-  };
+        'id': song.id,
+        'serverId': song.serverId,
+        'title': song.title,
+        'artist': song.artist,
+        'album': song.album,
+        'imageUrl': song.imageUrl,
+        'audioUrl': '',
+        'originalName': song.originalName,
+        'duration': song.duration.inSeconds,
+        'genres': song.genres,
+        'type': song.type.name,
+        if (song.releaseDate != null)
+          'releaseDate': song.releaseDate!.toIso8601String(),
+      };
 
   Future<Map<String, Map<String, dynamic>>> _loadHistory() async {
     final raw = (await _prefs).getString(_historyKey);
@@ -41,7 +52,9 @@ class PlayHistoryService {
   Future<void> _saveSongMetadata(Song song) async {
     final p = await _prefs;
     final raw = p.getString(_songsKey);
-    final songs = raw != null ? Map<String, dynamic>.from(jsonDecode(raw)) : <String, dynamic>{};
+    final songs = raw != null
+        ? Map<String, dynamic>.from(jsonDecode(raw))
+        : <String, dynamic>{};
     songs[song.id] = _songToMap(song);
     await p.setString(_songsKey, jsonEncode(songs));
   }
@@ -138,9 +151,12 @@ class PlayHistoryService {
     final data = await _loadHistory();
 
     return (songsMap.entries
-        .where((e) => data.containsKey(e.key))
-        .map((e) => (song: Song.fromJson(e.value), lastPlayedAt: data[e.key]!['lastPlayedAt'] as int? ?? 0))
-        .toList()
+            .where((e) => data.containsKey(e.key))
+            .map((e) => (
+                  song: Song.fromJson(e.value),
+                  lastPlayedAt: data[e.key]!['lastPlayedAt'] as int? ?? 0
+                ))
+            .toList()
           ..sort((a, b) => b.lastPlayedAt.compareTo(a.lastPlayedAt)))
         .take(limit)
         .map((e) => e.song)
@@ -162,7 +178,8 @@ class PlayHistoryService {
       final entry = data[id];
       if (entry == null) continue;
       final song = Song.fromJson(e.value);
-      final liked = (entry['likedCount'] as int?) ?? ((entry['manualLike'] as bool?) == true ? 1 : 0);
+      final liked = (entry['likedCount'] as int?) ??
+          ((entry['manualLike'] as bool?) == true ? 1 : 0);
       final play = (entry['playCount'] as int?) ?? 0;
       stats.add((song: song, likedCount: liked, playCount: play));
     }
@@ -173,16 +190,22 @@ class PlayHistoryService {
       return b.playCount.compareTo(a.playCount);
     });
 
-    return stats.where((s) => s.likedCount > 0).map((s) => s.song).take(limit).toList();
+    return stats
+        .where((s) => s.likedCount > 0)
+        .map((s) => s.song)
+        .take(limit)
+        .toList();
   }
 
   /// Given a list of known songs, return a list of records with their liked and play counts
   /// using the stored history. The returned list is sorted by likedCount desc then playCount desc.
-  Future<List<({Song song, int likedCount, int playCount})>> getMostLiked(List<Song> knownSongs) async {
+  Future<List<({Song song, int likedCount, int playCount})>> getMostLiked(
+      List<Song> knownSongs) async {
     final data = await _loadHistory();
     final stats = knownSongs.map((song) {
       final entry = data[song.id];
-      final liked = (entry?['likedCount'] as int?) ?? ((entry?['manualLike'] as bool?) == true ? 1 : 0);
+      final liked = (entry?['likedCount'] as int?) ??
+          ((entry?['manualLike'] as bool?) == true ? 1 : 0);
       final play = (entry?['playCount'] as int?) ?? 0;
       return (song: song, likedCount: liked, playCount: play);
     }).toList();
@@ -198,7 +221,8 @@ class PlayHistoryService {
 
   Future<void> cacheTrending(List<Song> songs) async {
     final p = await _prefs;
-    await p.setString(_trendingCacheKey, jsonEncode(songs.map(_songToMap).toList()));
+    await p.setString(
+        _trendingCacheKey, jsonEncode(songs.map(_songToMap).toList()));
   }
 
   Future<List<Song>> loadCachedTrending() async {
@@ -210,7 +234,8 @@ class PlayHistoryService {
 
   Future<void> cacheSuggested(List<Song> songs) async {
     final p = await _prefs;
-    await p.setString(_suggestedCacheKey, jsonEncode(songs.map(_songToMap).toList()));
+    await p.setString(
+        _suggestedCacheKey, jsonEncode(songs.map(_songToMap).toList()));
   }
 
   Future<List<Song>> loadCachedSuggested() async {
@@ -242,19 +267,49 @@ class PlayHistoryService {
     });
 
     await p.setString(_playlistsKey, jsonEncode(playlists.take(50).toList()));
+
+    // Mirror to the server (no-op without a signed-in user; never throws).
+    unawaited(sync.pushPlaylist(name, songs));
   }
 
   Future<List<Playlist>> loadPlaylists() async {
     final p = await _prefs;
     final raw = p.getString(_playlistsKey);
     if (raw == null) return [];
-    return (jsonDecode(raw) as List).map((pl) => Playlist(
-      id: pl['id'],
-      name: pl['name'],
-      imageUrl: pl['imageUrl'] ?? '',
-      songs: (pl['songs'] as List).map((s) => Song.fromJson(s)).toList(),
-    )).toList();
+    return (jsonDecode(raw) as List)
+        .map((pl) => Playlist(
+              id: pl['id'],
+              name: pl['name'],
+              imageUrl: pl['imageUrl'] ?? '',
+              songs:
+                  (pl['songs'] as List).map((s) => Song.fromJson(s)).toList(),
+            ))
+        .toList();
   }
+
+  /// Persists a playlist pulled from the server into the local store
+  /// (dedup by name; used by the startup server-sync).
+  Future<void> saveServerPlaylist(Playlist playlist) async {
+    final p = await _prefs;
+    final raw = p.getString(_playlistsKey);
+    final playlists = raw != null
+        ? List<Map<String, dynamic>>.from(jsonDecode(raw))
+        : <Map<String, dynamic>>[];
+    playlists.removeWhere((pl) => pl['name'] == playlist.name);
+    playlists.insert(0, {
+      'id': playlist.id,
+      'name': playlist.name,
+      'imageUrl': playlist.imageUrl,
+      'songs': playlist.songs.map(_songToMap).toList(),
+    });
+    await p.setString(_playlistsKey, jsonEncode(playlists.take(50).toList()));
+  }
+
+  /// Two-way sync: pull server playlists and merge into the local store.
+  /// Returns the merged list; no-op (returns local only) without a
+  /// signed-in Firebase user or when the server is unreachable.
+  Future<List<Playlist>> syncPlaylistsFromServer() =>
+      sync.pullAndMerge(loadPlaylists, saveServerPlaylist);
 
   /// Collision-proof playlist id: millisecond timestamp plus a counter that
   /// advances while the timestamp repeats (fast successive saves) and skips
@@ -271,7 +326,8 @@ class PlayHistoryService {
     return id;
   }
 
-  Future<void> updatePlaylistSong(String serverId, String newId, String newAudioUrl) async {
+  Future<void> updatePlaylistSong(
+      String serverId, String newId, String newAudioUrl) async {
     final p = await _prefs;
     final raw = p.getString(_playlistsKey);
     if (raw == null) return;
@@ -312,6 +368,12 @@ class PlayHistoryService {
     playlists.removeWhere((pl) => pl['id'] == id);
     await p.setString(_playlistsKey, jsonEncode(playlists));
 
+    // Mirror the deletion to the server (no-op without a signed-in user).
+    final removedName = removed['name']?.toString() ?? '';
+    if (removedName.isNotEmpty) {
+      unawaited(sync.deletePlaylist(removedName));
+    }
+
     // Song ids still referenced by any remaining playlist.
     final keptIds = <String>{};
     for (final pl in playlists) {
@@ -348,22 +410,28 @@ class PlayHistoryService {
   /// Persists the in-progress search playlist (name + songs + liked count)
   /// so the liked-threshold tracking survives app restarts. Cleared once the
   /// playlist is saved (or the user starts a non-search playback).
-  Future<void> savePendingPlaylist(String name, List<Song> songs, int likedCount) async {
+  Future<void> savePendingPlaylist(
+      String name, List<Song> songs, int likedCount) async {
     final p = await _prefs;
-    await p.setString(_pendingPlaylistKey, jsonEncode({
-      'name': name,
-      'likedCount': likedCount,
-      'songs': songs.map(_songToMap).toList(),
-    }));
+    await p.setString(
+        _pendingPlaylistKey,
+        jsonEncode({
+          'name': name,
+          'likedCount': likedCount,
+          'songs': songs.map(_songToMap).toList(),
+        }));
   }
 
-  Future<({String name, List<Song> songs, int likedCount})?> loadPendingPlaylist() async {
+  Future<({String name, List<Song> songs, int likedCount})?>
+      loadPendingPlaylist() async {
     final p = await _prefs;
     final raw = p.getString(_pendingPlaylistKey);
     if (raw == null) return null;
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
-      final songs = (map['songs'] as List).map((s) => Song.fromJson(Map<String, dynamic>.from(s))).toList();
+      final songs = (map['songs'] as List)
+          .map((s) => Song.fromJson(Map<String, dynamic>.from(s)))
+          .toList();
       return (
         name: map['name'] as String,
         songs: songs,
@@ -390,7 +458,8 @@ class PlayHistoryService {
     final raw = p.getString(_queueKey);
     if (raw == null) return null;
     final index = p.getInt(_queueIndexKey) ?? 0;
-    final list = (jsonDecode(raw) as List).map((e) => Song.fromJson(e)).toList();
+    final list =
+        (jsonDecode(raw) as List).map((e) => Song.fromJson(e)).toList();
     if (list.isEmpty) return null;
     return (queue: list, currentIndex: index.clamp(0, list.length - 1));
   }
@@ -401,7 +470,8 @@ class PlayHistoryService {
       await p.remove(_pendingMixKey);
       return;
     }
-    await p.setString(_pendingMixKey, jsonEncode(songs.map(_songToMap).toList()));
+    await p.setString(
+        _pendingMixKey, jsonEncode(songs.map(_songToMap).toList()));
   }
 
   Future<List<Song>> loadPendingMix() async {
@@ -418,7 +488,8 @@ class PlayHistoryService {
 
   Future<void> saveVibeQueue(List<Song> queue, int currentIndex) async {
     final p = await _prefs;
-    await p.setString(_vibeQueueKey, jsonEncode(queue.map(_songToMap).toList()));
+    await p.setString(
+        _vibeQueueKey, jsonEncode(queue.map(_songToMap).toList()));
     await p.setInt(_vibeQueueIndexKey, currentIndex);
   }
 
@@ -427,7 +498,8 @@ class PlayHistoryService {
     final raw = p.getString(_vibeQueueKey);
     if (raw == null) return null;
     final index = p.getInt(_vibeQueueIndexKey) ?? 0;
-    final list = (jsonDecode(raw) as List).map((e) => Song.fromJson(e)).toList();
+    final list =
+        (jsonDecode(raw) as List).map((e) => Song.fromJson(e)).toList();
     if (list.isEmpty) return null;
     return (queue: list, currentIndex: index.clamp(0, list.length - 1));
   }
@@ -436,10 +508,12 @@ class PlayHistoryService {
     if (query.trim().isEmpty) return;
     final p = await _prefs;
     final raw = p.getString(_searchHistoryKey);
-    final searches = raw != null ? List<String>.from(jsonDecode(raw)) : <String>[];
-    searches.remove(query); 
+    final searches =
+        raw != null ? List<String>.from(jsonDecode(raw)) : <String>[];
+    searches.remove(query);
     searches.insert(0, query);
-    await p.setString(_searchHistoryKey, jsonEncode(searches.take(50).toList()));
+    await p.setString(
+        _searchHistoryKey, jsonEncode(searches.take(50).toList()));
   }
 
   Future<void> deleteSearch(String query) async {
@@ -460,11 +534,13 @@ class PlayHistoryService {
 
   Future<void> saveVibeState(String vibeId, String? subCategoryId) async {
     final p = await _prefs;
-    await p.setString(_vibeStateKey, jsonEncode({
-      'vibeId': vibeId,
-      'subCategoryId': subCategoryId,
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
-    }));
+    await p.setString(
+        _vibeStateKey,
+        jsonEncode({
+          'vibeId': vibeId,
+          'subCategoryId': subCategoryId,
+          'timestamp': DateTime.now().millisecondsSinceEpoch,
+        }));
   }
 
   Future<({String vibeId, String? subCategoryId})?> loadVibeState() async {
