@@ -43,6 +43,7 @@ name: library-navigation
     timeout: 5000
 
 # Playlists tab renders — assert on playlist content (title and track count
-# merge into one semantics node, so match with a regex)
+# merge into one semantics node ending in "<N> tracks", so match with a
+# regex); accept the empty state too
 - assertVisible:
-    text: "LNMLDM.*|No playlists found"
+    text: ".*tracks.*|No playlists found"

@@ -1,0 +1,50 @@
+# Search back-navigation flow:
+# 1. Search for a song -> results appear
+# 2. Switch to another tab (Library) and back to Search -> results are kept
+# 3. System back with results on screen -> results clear, still on Search
+# 4. System back on empty Search -> goes to Home
+#
+# All taps target named elements (Semantics labels), not coordinates.
+appId: com.lxmw.musicapp
+name: search-back
+---
+- launchApp:
+    clearState: false
+
+- waitForAnimationToEnd:
+    timeout: 8000
+
+- tapOn: "Search"
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# Run a search (tap the text field via its hint text, type and submit)
+- tapOn: "Songs, artists, mixes.*"
+- inputText: "rock"
+- pressKey: enter
+- waitForAnimationToEnd:
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Song row .*|Song card .*"
+    timeout: 20000
+
+# Switch to Library and back to Search — results must survive
+- tapOn: "Library"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "Search"
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible: "Song row .*|Song card .*"
+
+# System back with results on screen -> results clear, stay on Search
+- pressKey: back
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "Song row .*|Song card .*"
+
+# System back on empty Search -> Home
+- pressKey: back
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Trending Music"

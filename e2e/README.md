@@ -58,6 +58,7 @@ maestro --version
 | `search_filters_flow.yaml` | Filter chips: Overview → Songs → back to Overview |
 | `search_see_all_flow.yaml` | "See all Songs" opens the full results list |
 | `search_clear_flow.yaml` | Clear (X) button resets the search |
+| `search_back_flow.yaml` | Results survive tab switch; back clears results (stays on Search); back on empty Search → Home |
 | `recent_remove_flow.yaml` | Long-press a Recently Played card → confirm dialog → remove |
 
 ## Writing flows — element selectors, not coordinates
@@ -73,7 +74,7 @@ labels for everything the flows need:
 - Mini player: `Open player` (`lib/main.dart`); player Next button: `Next song`, collapse button: `Close player` (`lib/screens/player_screen.dart`)
 - Song cards: `Song card <title>` (`lib/widgets/song_card.dart`); Suggested-section cards: `Suggested song card <title>` (section param on `SongCardList`)
 - Song list rows: `Song row <title>` (`lib/widgets/song_list_tile.dart`)
-- Search clear button: `Clear search` (`lib/screens/search_screen.dart`)
+- Search clear button: `Clear search` (`lib/screens/search_screen.dart`); search field hint: `Songs, artists, mixes...`
 
 If you add UI a flow needs to touch, wrap it in `Semantics(label: ...)` (or
 give the IconButton a `tooltip`) so flows can target it by name.

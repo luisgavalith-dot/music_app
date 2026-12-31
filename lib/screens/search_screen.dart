@@ -18,13 +18,19 @@ import '../services/thumb_cache_service.dart';
 
 class SearchScreen extends StatefulWidget {
   final YouTubeService? youtubeService;
-  const SearchScreen({super.key, this.youtubeService});
+
+  /// Set to true while the search screen is "active" (has results, query text
+  /// or focus) so the shell's back handler can stay out of the way and let
+  /// the search screen consume the back press (clearing results) first.
+  final ValueNotifier<bool>? activeNotifier;
+  const SearchScreen({super.key, this.youtubeService, this.activeNotifier});
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends State<SearchScreen> {
+class _SearchScreenState extends State<SearchScreen>
+    with AutomaticKeepAliveClientMixin {
   late final YouTubeService _youtubeService;
   final _serverService = MusicServerService();
   final TextEditingController _searchController = TextEditingController();
@@ -35,7 +41,7 @@ class _SearchScreenState extends State<SearchScreen> {
   List<String> _history = [];
   bool isLoading = false;
   String _currentQuery = '';
-  String? _activeFilter; 
+  String? _activeFilter;
   bool _showRecentAndPopular = false;
   bool _forceRefresh = false;
 
@@ -51,6 +57,11 @@ class _SearchScreenState extends State<SearchScreen> {
   ];
 
   bool get _hasResults => !_result.isEmpty;
+
+  // Keep this page's state (search results) alive when the user swipes to
+  // another tab and back.
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -80,7 +91,8 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _updateHistory() async {
-    final history = await context.read<MusicPlayerProvider>().getSearchHistory();
+    final history =
+        await context.read<MusicPlayerProvider>().getSearchHistory();
     if (mounted) setState(() => _history = history);
   }
 
@@ -90,16 +102,17 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
     _focusNode.unfocus();
-    setState(() { 
-      isLoading = true; 
-      _activeFilter = null; 
+    setState(() {
+      isLoading = true;
+      _activeFilter = null;
       _showRecentAndPopular = false;
     });
-    final result = await _youtubeService.searchSongs(query, force: _forceRefresh);
-    setState(() { 
-      _result = result; 
-      isLoading = false; 
-      _currentQuery = query; 
+    final result =
+        await _youtubeService.searchSongs(query, force: _forceRefresh);
+    setState(() {
+      _result = result;
+      isLoading = false;
+      _currentQuery = query;
       _activeFilter = null; // Default to overview
     });
     if (mounted) {
@@ -113,10 +126,10 @@ class _SearchScreenState extends State<SearchScreen> {
   void _resetSearch() {
     _searchController.clear();
     _focusNode.unfocus();
-    setState(() { 
-      _result = const MusicSearchResult(); 
-      _currentQuery = ''; 
-      _activeFilter = null; 
+    setState(() {
+      _result = const MusicSearchResult();
+      _currentQuery = '';
+      _activeFilter = null;
       _showRecentAndPopular = false;
     });
   }
@@ -124,16 +137,25 @@ class _SearchScreenState extends State<SearchScreen> {
   Iterable<String> _matchingSuggestions(String input) {
     if (input.isEmpty) return const Iterable<String>.empty();
     final lower = input.toLowerCase();
-    final historyMatches = _history.where((s) => s.toLowerCase().contains(lower));
-    final popularMatches = _popularSuggestions.where((s) => s.toLowerCase().contains(lower));
+    final historyMatches =
+        _history.where((s) => s.toLowerCase().contains(lower));
+    final popularMatches =
+        _popularSuggestions.where((s) => s.toLowerCase().contains(lower));
     return {...historyMatches, ...popularMatches}.take(10);
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = context.watch<ThemeProvider>();
-    final isSearching = _showRecentAndPopular && _focusNode.hasFocus && _searchController.text.isEmpty;
-    final isActive = _hasResults || _focusNode.hasFocus || _searchController.text.isNotEmpty;
+    final isSearching = _showRecentAndPopular &&
+        _focusNode.hasFocus &&
+        _searchController.text.isEmpty;
+    final isActive =
+        _hasResults || _focusNode.hasFocus || _searchController.text.isNotEmpty;
+    // Publish the active state so the shell's back handler knows to let this
+    // screen consume the back press (clearing results) before going Home.
+    widget.activeNotifier?.value = isActive;
 
     return PopScope(
       canPop: !isActive,
@@ -148,11 +170,14 @@ class _SearchScreenState extends State<SearchScreen> {
               child: Column(
                 children: [
                   _buildSearchBar(),
-                  if (context.watch<AuthProvider>().isAdmin) _buildAdminForceRefresh(),
+                  if (context.watch<AuthProvider>().isAdmin)
+                    _buildAdminForceRefresh(),
                   Expanded(
                     child: isLoading
                         ? const Center(child: CircularProgressIndicator())
-                        : (isSearching || !_hasResults) ? _buildEmptyState(isSearching) : _buildResults(),
+                        : (isSearching || !_hasResults)
+                            ? _buildEmptyState(isSearching)
+                            : _buildResults(),
                   ),
                 ],
               ),
@@ -169,15 +194,21 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Row(
         children: [
           SizedBox(
-            height: 24, width: 24,
+            height: 24,
+            width: 24,
             child: Checkbox(
               value: _forceRefresh,
               onChanged: (v) => setState(() => _forceRefresh = v ?? false),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(6)),
             ),
           ),
           const SizedBox(width: 8),
-          Text(AppLocalizations.of(context)!.searchForceRefresh, style: const TextStyle(fontSize: 13, color: Colors.white60, fontWeight: FontWeight.bold)),
+          Text(AppLocalizations.of(context)!.searchForceRefresh,
+              style: const TextStyle(
+                  fontSize: 13,
+                  color: Colors.white60,
+                  fontWeight: FontWeight.bold)),
         ],
       ),
     );
@@ -190,9 +221,9 @@ class _SearchScreenState extends State<SearchScreen> {
         focusNode: _focusNode,
         textEditingController: _searchController,
         optionsBuilder: (v) => _matchingSuggestions(v.text),
-        onSelected: (s) { 
-          _searchController.text = s; 
-          _performSearch(s); 
+        onSelected: (s) {
+          _searchController.text = s;
+          _performSearch(s);
         },
         fieldViewBuilder: (ctx, controller, focusNode, onSubmit) {
           return ClipRRect(
@@ -203,31 +234,37 @@ class _SearchScreenState extends State<SearchScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.1)),
                 ),
                 child: TextField(
                   controller: controller,
                   focusNode: focusNode,
                   textAlignVertical: TextAlignVertical.center,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w500),
                   onTap: () => setState(() => _showRecentAndPopular = true),
                   decoration: InputDecoration(
                     hintText: AppLocalizations.of(ctx)!.searchHint,
-                    hintStyle: const TextStyle(color: Colors.white24, fontSize: 16),
+                    hintStyle:
+                        const TextStyle(color: Colors.white24, fontSize: 16),
                     border: InputBorder.none,
-                    prefixIcon: const Icon(Icons.search_rounded, color: Colors.white70, size: 22),
+                    prefixIcon: const Icon(Icons.search_rounded,
+                        color: Colors.white70, size: 22),
                     suffixIcon: controller.text.isNotEmpty
                         ? IconButton(
                             tooltip: 'Clear search',
                             icon: Semantics(
                               label: 'Clear search',
                               button: true,
-                              child: const Icon(Icons.close_rounded, color: Colors.white70),
+                              child: const Icon(Icons.close_rounded,
+                                  color: Colors.white70),
                             ),
                             onPressed: _resetSearch,
                           )
                         : null,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
                   ),
                   onSubmitted: (text) => _performSearch(text),
                 ),
@@ -246,18 +283,28 @@ class _SearchScreenState extends State<SearchScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(20),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: 280, maxWidth: MediaQuery.of(context).size.width - 32),
+                  constraints: BoxConstraints(
+                      maxHeight: 280,
+                      maxWidth: MediaQuery.of(context).size.width - 32),
                   child: ListView.separated(
                     padding: EdgeInsets.zero,
                     shrinkWrap: true,
                     itemCount: options.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.white10, indent: 50),
+                    separatorBuilder: (_, __) => const Divider(
+                        height: 1, color: Colors.white10, indent: 50),
                     itemBuilder: (context, index) {
                       final option = options.elementAt(index);
                       final isHistory = _history.contains(option);
                       return ListTile(
-                        leading: Icon(isHistory ? Icons.history_rounded : Icons.trending_up_rounded, size: 20, color: Colors.white38),
-                        title: Text(option, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                        leading: Icon(
+                            isHistory
+                                ? Icons.history_rounded
+                                : Icons.trending_up_rounded,
+                            size: 20,
+                            color: Colors.white38),
+                        title: Text(option,
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w500)),
                         onTap: () => onSelected(option),
                       );
                     },
@@ -279,11 +326,14 @@ class _SearchScreenState extends State<SearchScreen> {
       if (_result.songs.isNotEmpty) (key: 'songs', label: l10n.searchTabSongs),
       if (_result.mixes.isNotEmpty) (key: 'mixes', label: l10n.searchTabMixes),
       if (_result.videos.isNotEmpty) (key: 'videos', label: l10n.searchVideos),
-      if (_result.artists.isNotEmpty) (key: 'artists', label: l10n.searchTabArtists),
+      if (_result.artists.isNotEmpty)
+        (key: 'artists', label: l10n.searchTabArtists),
     ];
     return Selector<MusicPlayerProvider, Set<String>>(
       selector: (_, p) {
-        final ids = [..._result.songs, ..._result.mixes, ..._result.videos].map((s) => s.id).toSet();
+        final ids = [..._result.songs, ..._result.mixes, ..._result.videos]
+            .map((s) => s.id)
+            .toSet();
         return ids.where((id) => p.isLoadingAudio(id)).toSet();
       },
       builder: (context, loadingIds, _) => Column(
@@ -306,10 +356,10 @@ class _SearchScreenState extends State<SearchScreen> {
         itemBuilder: (context, i) {
           final chip = chips[i];
           final bool isOverview = chip.key == 'overview';
-          final active = isOverview 
+          final active = isOverview
               ? (_activeFilter == null)
               : (_activeFilter == chip.key);
-          
+
           final primary = Theme.of(context).colorScheme.primary;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -322,8 +372,15 @@ class _SearchScreenState extends State<SearchScreen> {
               },
               backgroundColor: Colors.white.withValues(alpha: 0.05),
               selectedColor: primary.withValues(alpha: 0.15),
-              labelStyle: TextStyle(color: active ? primary : Colors.white60, fontWeight: active ? FontWeight.w900 : FontWeight.w500, fontSize: 13),
-              shape: StadiumBorder(side: BorderSide(color: active ? primary.withValues(alpha: 0.5) : Colors.transparent)),
+              labelStyle: TextStyle(
+                  color: active ? primary : Colors.white60,
+                  fontWeight: active ? FontWeight.w900 : FontWeight.w500,
+                  fontSize: 13),
+              shape: StadiumBorder(
+                  side: BorderSide(
+                      color: active
+                          ? primary.withValues(alpha: 0.5)
+                          : Colors.transparent)),
               showCheckmark: false,
             ),
           );
@@ -334,10 +391,15 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildFilteredList(Set<String> loadingIds) {
     switch (_activeFilter) {
-      case 'songs': return _songsList(_result.songs, loadingIds, showLoadMore: _result.hasMoreSongs);
-      case 'mixes': return _songsList(_result.mixes, loadingIds);
-      case 'videos': return _songsList(_result.videos, loadingIds);
-      case 'artists': return _artistsList();
+      case 'songs':
+        return _songsList(_result.songs, loadingIds,
+            showLoadMore: _result.hasMoreSongs);
+      case 'mixes':
+        return _songsList(_result.mixes, loadingIds);
+      case 'videos':
+        return _songsList(_result.videos, loadingIds);
+      case 'artists':
+        return _artistsList();
       default:
         return ListView(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -347,17 +409,21 @@ class _SearchScreenState extends State<SearchScreen> {
               const SizedBox(height: 32),
               _sectionHeader(AppLocalizations.of(context)!.searchTabSongs),
               for (var i = 1; i < _result.songs.length && i < 4; i++)
-                AnimatedListItem(index: i, child: _songTile(_result.songs[i], loadingIds)),
+                AnimatedListItem(
+                    index: i, child: _songTile(_result.songs[i], loadingIds)),
               if (_result.songs.length > 4)
-                _seeAllButton(AppLocalizations.of(context)!.searchTabSongs, () => setState(() => _activeFilter = 'songs')),
+                _seeAllButton(AppLocalizations.of(context)!.searchTabSongs,
+                    () => setState(() => _activeFilter = 'songs')),
             ],
             if (_result.mixes.isNotEmpty) ...[
               const SizedBox(height: 24),
               _sectionHeader(AppLocalizations.of(context)!.searchFeaturedMixes),
               for (var i = 0; i < _result.mixes.length && i < 3; i++)
-                AnimatedListItem(index: i, child: _songTile(_result.mixes[i], loadingIds)),
+                AnimatedListItem(
+                    index: i, child: _songTile(_result.mixes[i], loadingIds)),
               if (_result.mixes.length > 3)
-                _seeAllButton(AppLocalizations.of(context)!.searchTabMixes, () => setState(() => _activeFilter = 'mixes')),
+                _seeAllButton(AppLocalizations.of(context)!.searchTabMixes,
+                    () => setState(() => _activeFilter = 'mixes')),
             ],
             const SizedBox(height: 120),
           ],
@@ -368,7 +434,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget _buildTopResult(Song song, Set<String> loadingIds) {
     final theme = context.watch<ThemeProvider>();
     final primary = theme.accentColor;
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -380,7 +446,8 @@ class _SearchScreenState extends State<SearchScreen> {
             onTap: () {
               final player = context.read<MusicPlayerProvider>();
               if (player.currentSong?.id == song.id) {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const PlayerScreen()));
+                Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const PlayerScreen()));
               } else {
                 player.playSong(song, searchQuery: _currentQuery);
               }
@@ -392,41 +459,68 @@ class _SearchScreenState extends State<SearchScreen> {
                 borderRadius: BorderRadius.circular(32),
                 border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                 boxShadow: [
-                  BoxShadow(color: primary.withValues(alpha: 0.1), blurRadius: 30, offset: const Offset(0, 10)),
+                  BoxShadow(
+                      color: primary.withValues(alpha: 0.1),
+                      blurRadius: 30,
+                      offset: const Offset(0, 10)),
                 ],
               ),
               child: Row(
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: CachedThumb(imageUrl: song.imageUrl, width: 100, height: 100),
+                    child: CachedThumb(
+                        imageUrl: song.imageUrl, width: 100, height: 100),
                   ),
                   const SizedBox(width: 20),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(song.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.5), maxLines: 2, overflow: TextOverflow.ellipsis),
+                        Text(song.title,
+                            style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.5),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis),
                         const SizedBox(height: 6),
-                        Text(song.artist, style: TextStyle(fontSize: 16, color: primary, fontWeight: FontWeight.w700)),
+                        Text(song.artist,
+                            style: TextStyle(
+                                fontSize: 16,
+                                color: primary,
+                                fontWeight: FontWeight.w700)),
                         const SizedBox(height: 12),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(20)),
-                          child: Text(AppLocalizations.of(context)!.searchSongBadge, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.0, color: Colors.white60)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.05),
+                              borderRadius: BorderRadius.circular(20)),
+                          child: Text(
+                              AppLocalizations.of(context)!.searchSongBadge,
+                              style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.0,
+                                  color: Colors.white60)),
                         ),
                       ],
                     ),
                   ),
                   Container(
-                    height: 56, width: 56,
-                    decoration: BoxDecoration(color: primary, shape: BoxShape.circle),
+                    height: 56,
+                    width: 56,
+                    decoration:
+                        BoxDecoration(color: primary, shape: BoxShape.circle),
                     child: loadingIds.contains(song.id)
                         ? const Padding(
                             padding: EdgeInsets.all(14),
-                            child: CircularProgressIndicator(strokeWidth: 3, color: Colors.black),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 3, color: Colors.black),
                           )
-                        : const Icon(Icons.play_arrow_rounded, color: Colors.black, size: 36),
+                        : const Icon(Icons.play_arrow_rounded,
+                            color: Colors.black, size: 36),
                   ),
                 ],
               ),
@@ -437,8 +531,13 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _songsList(List<Song> songs, Set<String> loadingIds, {bool showLoadMore = false}) {
-    if (songs.isEmpty) return Center(child: Text(AppLocalizations.of(context)!.searchNoResults, style: const TextStyle(color: Colors.white38)));
+  Widget _songsList(List<Song> songs, Set<String> loadingIds,
+      {bool showLoadMore = false}) {
+    if (songs.isEmpty) {
+      return Center(
+          child: Text(AppLocalizations.of(context)!.searchNoResults,
+              style: const TextStyle(color: Colors.white38)));
+    }
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       itemCount: songs.length + (showLoadMore ? 1 : 0) + 1,
@@ -451,11 +550,17 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: FilledButton.tonal(
                   onPressed: () async {
                     setState(() => isLoading = true);
-                    final more = await _youtubeService.searchSongs(_currentQuery);
+                    final more =
+                        await _youtubeService.searchSongs(_currentQuery);
                     setState(() {
                       _result = MusicSearchResult(
-                        songs: [..._result.songs, ...more.songs.skip(_result.songs.length)],
-                        mixes: _result.mixes, videos: _result.videos, artists: _result.artists,
+                        songs: [
+                          ..._result.songs,
+                          ...more.songs.skip(_result.songs.length)
+                        ],
+                        mixes: _result.mixes,
+                        videos: _result.videos,
+                        artists: _result.artists,
                         hasMoreSongs: more.hasMoreSongs,
                       );
                       isLoading = false;
@@ -468,62 +573,87 @@ class _SearchScreenState extends State<SearchScreen> {
           }
           return const SizedBox(height: 120);
         }
-        return AnimatedListItem(index: i, child: _songTile(songs[i], loadingIds));
+        return AnimatedListItem(
+            index: i, child: _songTile(songs[i], loadingIds));
       },
     );
   }
 
   Widget _artistsList() {
-    if (_result.artists.isEmpty) return Center(child: Text(AppLocalizations.of(context)!.searchNoArtists, style: const TextStyle(color: Colors.white38)));
+    if (_result.artists.isEmpty) {
+      return Center(
+          child: Text(AppLocalizations.of(context)!.searchNoArtists,
+              style: const TextStyle(color: Colors.white38)));
+    }
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       itemCount: _result.artists.length + 1,
       itemBuilder: (context, i) {
         if (i == _result.artists.length) return const SizedBox(height: 120);
-        return AnimatedListItem(index: i, child: _artistTile(_result.artists[i]));
+        return AnimatedListItem(
+            index: i, child: _artistTile(_result.artists[i]));
       },
     );
   }
 
   Widget _songTile(Song s, Set<String> loadingIds) => SongListTile(
-    song: s, 
-    isLoading: loadingIds.contains(s.id),
-    showDownload: false,
-    onTap: () => context.read<MusicPlayerProvider>().playSong(s, searchQuery: _currentQuery),
-  );
+        song: s,
+        isLoading: loadingIds.contains(s.id),
+        showDownload: false,
+        onTap: () => context
+            .read<MusicPlayerProvider>()
+            .playSong(s, searchQuery: _currentQuery),
+      );
 
   Widget _artistTile(String a) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-    leading: Container(
-      width: 56, height: 56,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05), shape: BoxShape.circle,
-        border: Border.all(color: Colors.white10),
-        boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 10)],
-      ),
-      child: Center(child: Text(a.isNotEmpty ? a[0].toUpperCase() : '?', style: const TextStyle(color: Colors.white70, fontSize: 20, fontWeight: FontWeight.w900))),
-    ),
-    title: Text(a, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-    onTap: () => _performSearch(a),
-  );
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        leading: Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.05),
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white10),
+            boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 10)],
+          ),
+          child: Center(
+              child: Text(a.isNotEmpty ? a[0].toUpperCase() : '?',
+                  style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900))),
+        ),
+        title: Text(a,
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        onTap: () => _performSearch(a),
+      );
 
   Widget _sectionHeader(String title) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 16, 4, 12),
-    child: Text(title.toUpperCase(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: Colors.white38)),
-  );
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 12),
+        child: Text(title.toUpperCase(),
+            style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.5,
+                color: Colors.white38)),
+      );
 
   Widget _seeAllButton(String label, VoidCallback onTap) => Align(
-    alignment: Alignment.centerRight,
-    child: TextButton(
-      onPressed: onTap,
-      child: Text(AppLocalizations.of(context)!.commonSeeAll(label), style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w900, fontSize: 13)),
-    ),
-  );
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          onPressed: onTap,
+          child: Text(AppLocalizations.of(context)!.commonSeeAll(label),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13)),
+        ),
+      );
 
   Widget _buildEmptyState(bool isSearching) {
     final theme = context.watch<ThemeProvider>();
     final player = context.read<MusicPlayerProvider>();
-    
+
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       physics: const BouncingScrollPhysics(),
@@ -535,14 +665,22 @@ class _SearchScreenState extends State<SearchScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(AppLocalizations.of(context)!.searchRecent, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+                  Text(AppLocalizations.of(context)!.searchRecent,
+                      style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.5)),
                   GestureDetector(
                     onTap: () async {
                       HapticFeedback.mediumImpact();
                       await player.clearSearchHistory();
                       _updateHistory();
                     },
-                    child: Text(AppLocalizations.of(context)!.searchClearAll, style: TextStyle(color: theme.accentColor, fontSize: 12, fontWeight: FontWeight.w900)),
+                    child: Text(AppLocalizations.of(context)!.searchClearAll,
+                        style: TextStyle(
+                            color: theme.accentColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900)),
                   ),
                 ],
               ),
@@ -560,23 +698,32 @@ class _SearchScreenState extends State<SearchScreen> {
                     child: Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        onTap: () { _searchController.text = query; _performSearch(query); },
+                        onTap: () {
+                          _searchController.text = query;
+                          _performSearch(query);
+                        },
                         borderRadius: BorderRadius.circular(24),
                         child: Container(
                           padding: const EdgeInsets.fromLTRB(14, 0, 6, 0),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.05),
                             borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.05)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.history_rounded, size: 16, color: Colors.white38),
+                              const Icon(Icons.history_rounded,
+                                  size: 16, color: Colors.white38),
                               const SizedBox(width: 8),
-                              Text(query, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                              Text(query,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14)),
                               IconButton(
-                                icon: const Icon(Icons.close_rounded, size: 14, color: Colors.white38),
+                                icon: const Icon(Icons.close_rounded,
+                                    size: 14, color: Colors.white38),
                                 onPressed: () async {
                                   HapticFeedback.lightImpact();
                                   await player.deleteSearch(query);
@@ -596,39 +743,67 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             const SizedBox(height: 32),
           ],
-          
           if (_popularSuggestions.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Text(AppLocalizations.of(context)!.searchPopular, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+              child: Text(AppLocalizations.of(context)!.searchPopular,
+                  style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.5)),
             ),
-            ...List.generate(_popularSuggestions.length > 5 ? 5 : _popularSuggestions.length, (index) {
+            ...List.generate(
+                _popularSuggestions.length > 5 ? 5 : _popularSuggestions.length,
+                (index) {
               final query = _popularSuggestions[index];
               final rank = index + 1;
               final isTop3 = rank <= 3;
-              return AnimatedListItem(index: index, child: ListTile(
-                leading: Container(
-                  width: 32, height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    gradient: isTop3 ? LinearGradient(colors: [theme.accentColor, theme.accentColor.withValues(alpha: 0.6)]) : null,
-                    color: isTop3 ? null : Colors.white10,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text('$rank', style: TextStyle(color: isTop3 ? Colors.black : Colors.white38, fontWeight: FontWeight.w900)),
-                ),
-                title: Text(query, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                trailing: Icon(Icons.trending_up_rounded, size: 20, color: isTop3 ? theme.accentColor.withValues(alpha: 0.5) : Colors.white10),
-                onTap: () { _searchController.text = query; _performSearch(query); },
-              ));
+              return AnimatedListItem(
+                  index: index,
+                  child: ListTile(
+                    leading: Container(
+                      width: 32,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        gradient: isTop3
+                            ? LinearGradient(colors: [
+                                theme.accentColor,
+                                theme.accentColor.withValues(alpha: 0.6)
+                              ])
+                            : null,
+                        color: isTop3 ? null : Colors.white10,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text('$rank',
+                          style: TextStyle(
+                              color: isTop3 ? Colors.black : Colors.white38,
+                              fontWeight: FontWeight.w900)),
+                    ),
+                    title: Text(query,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 16)),
+                    trailing: Icon(Icons.trending_up_rounded,
+                        size: 20,
+                        color: isTop3
+                            ? theme.accentColor.withValues(alpha: 0.5)
+                            : Colors.white10),
+                    onTap: () {
+                      _searchController.text = query;
+                      _performSearch(query);
+                    },
+                  ));
             }),
             const SizedBox(height: 32),
           ],
         ],
-        
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          child: Text(AppLocalizations.of(context)!.searchBrowseGenre, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+          child: Text(AppLocalizations.of(context)!.searchBrowseGenre,
+              style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.5)),
         ),
         _buildDiscoveryGrid(),
         const SizedBox(height: 150),
@@ -637,15 +812,36 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildDiscoveryGrid() {
-    final genres = ['Pop','Rock','Hip-Hop','Jazz','Classical','Electronic','Chill','Mood'];
-    final icons = [Icons.music_note, Icons.electric_bolt, Icons.headphones, Icons.piano, Icons.auto_stories, Icons.blur_on, Icons.nightlight_round, Icons.face_retouching_natural];
+    final genres = [
+      'Pop',
+      'Rock',
+      'Hip-Hop',
+      'Jazz',
+      'Classical',
+      'Electronic',
+      'Chill',
+      'Mood'
+    ];
+    final icons = [
+      Icons.music_note,
+      Icons.electric_bolt,
+      Icons.headphones,
+      Icons.piano,
+      Icons.auto_stories,
+      Icons.blur_on,
+      Icons.nightlight_round,
+      Icons.face_retouching_natural
+    ];
 
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2, childAspectRatio: 1.7, crossAxisSpacing: 14, mainAxisSpacing: 14,
+        crossAxisCount: 2,
+        childAspectRatio: 1.7,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
       ),
       itemCount: genres.length,
       itemBuilder: (context, index) {
@@ -666,7 +862,11 @@ class _DiscoveryCard extends StatefulWidget {
   final IconData icon;
   final List<Color> colors;
   final VoidCallback onTap;
-  const _DiscoveryCard({required this.label, required this.icon, required this.colors, required this.onTap});
+  const _DiscoveryCard(
+      {required this.label,
+      required this.icon,
+      required this.colors,
+      required this.onTap});
 
   @override
   State<_DiscoveryCard> createState() => _DiscoveryCardState();
@@ -688,13 +888,20 @@ class _DiscoveryCardState extends State<_DiscoveryCard> {
         child: Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [widget.colors[0].withValues(alpha: 0.8), widget.colors[1].withValues(alpha: 0.6)],
-              begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [
+                widget.colors[0].withValues(alpha: 0.8),
+                widget.colors[1].withValues(alpha: 0.6)
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
             boxShadow: [
-              BoxShadow(color: widget.colors[0].withValues(alpha: 0.2), blurRadius: 10, offset: const Offset(0, 4)),
+              BoxShadow(
+                  color: widget.colors[0].withValues(alpha: 0.2),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4)),
             ],
           ),
           child: ClipRRect(
@@ -702,17 +909,23 @@ class _DiscoveryCardState extends State<_DiscoveryCard> {
             child: Stack(
               children: [
                 Positioned(
-                  right: -15, bottom: -15,
+                  right: -15,
+                  bottom: -15,
                   child: Transform.rotate(
                     angle: 0.2,
-                    child: Icon(widget.icon, size: 72, color: Colors.white.withValues(alpha: 0.1)),
+                    child: Icon(widget.icon,
+                        size: 72, color: Colors.white.withValues(alpha: 0.1)),
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(16.0),
                   child: Text(
                     widget.label.toUpperCase(),
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.5),
+                    style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        letterSpacing: 0.5),
                   ),
                 ),
               ],

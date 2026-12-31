@@ -228,6 +228,10 @@ class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
   late final PageController _pageController;
   late final List<Widget> _screens;
+
+  /// True while SearchScreen is "active" (results/query/focus) — the shell's
+  /// back handler defers to the search screen in that case.
+  final ValueNotifier<bool> _searchActive = ValueNotifier(false);
   String? _updateUrl;
   double? _downloadProgress;
   DateTime? _lastBackPress;
@@ -239,7 +243,8 @@ class _MainScreenState extends State<MainScreen> {
     _screens = [
       HomeScreen(
           youtubeService: widget.youtubeService, isActive: _currentIndex == 0),
-      SearchScreen(youtubeService: widget.youtubeService),
+      SearchScreen(
+          youtubeService: widget.youtubeService, activeNotifier: _searchActive),
       LibraryScreen(),
     ];
     UpdateService().checkForUpdate().then((url) {
@@ -270,6 +275,11 @@ class _MainScreenState extends State<MainScreen> {
     final player = context.read<MusicPlayerProvider>();
     if (player.isFastModeActive) {
       player.exitFastMode();
+      return false;
+    }
+    // On Search with results/query/focus: let the search screen consume the
+    // back press (its PopScope clears results) instead of jumping to Home.
+    if (_currentIndex == 1 && _searchActive.value) {
       return false;
     }
     if (_currentIndex != 0) {
