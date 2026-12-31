@@ -31,17 +31,20 @@ class MusicServerService {
   })  : _api = api ?? ApiService(client: client),
         _musicMetadata = musicMetadata ?? MusicMetadataService();
 
-  Future<MusicSearchResult> searchSongs(String query, {bool force = false}) async {
+  Future<MusicSearchResult> searchSongs(String query,
+      {bool force = false}) async {
     try {
       var path = '/songs/search-youtube?query=${Uri.encodeComponent(query)}';
       if (force) path += '&force=true';
       final data = await _api.get(path);
-      
+
       return MusicSearchResult(
         songs: await _mapSongs(data['songs'] as List? ?? []),
         mixes: await _mapSongs(data['mixes'] as List? ?? []),
         videos: await _mapSongs(data['videos'] as List? ?? []),
-        artists: ((data['artists'] as List?) ?? []).map((a) => a.toString()).toList(),
+        artists: ((data['artists'] as List?) ?? [])
+            .map((a) => a.toString())
+            .toList(),
         hasMoreSongs: data['hasMore'] as bool? ?? false,
       );
     } catch (e) {
@@ -52,19 +55,21 @@ class MusicServerService {
 
   static const _trendingCacheKey = 'server_trending_cache';
 
-  Future<List<Song>> getTrending({int limit = 20, List<String> genres = const []}) async {
+  Future<List<Song>> getTrending(
+      {int limit = 20, List<String> genres = const []}) async {
     var path = '/songs/trending?limit=$limit';
     if (genres.isNotEmpty) path += '&genres=${genres.join(',')}';
-    
+
     try {
       final data = await _api.get(path);
-      final List songsData = data is List ? data : (data['songs'] as List? ?? []);
+      final List songsData =
+          data is List ? data : (data['songs'] as List? ?? []);
       final result = await _mapSongs(songsData);
-      
+
       // Save to cache for offline use
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_trendingCacheKey, jsonEncode(songsData));
-      
+
       return result;
     } catch (e) {
       rlog('[MusicServer] trending error: $e');
@@ -92,7 +97,7 @@ class MusicServerService {
       final list = (data is List ? data : data['searches'] as List? ?? [])
           .map((e) => e.toString())
           .toList();
-      
+
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(_suggestionsCacheKey, list.cast<String>());
       return list.cast<String>();
@@ -115,24 +120,36 @@ class MusicServerService {
     }
   }
 
-  Future<void> pushStreamUrl(String id, String streamUrl, {bool isMix = false}) async {
+  Future<void> pushStreamUrl(String id, String streamUrl,
+      {bool isMix = false}) async {
     if (id.isEmpty || streamUrl.isEmpty) return;
     try {
       final expireMatch = RegExp(r'expire=(\d+)').firstMatch(streamUrl);
       final expiresAt = expireMatch != null
-          ? DateTime.fromMillisecondsSinceEpoch(int.parse(expireMatch.group(1)!) * 1000).toUtc().toIso8601String()
-          : DateTime.now().add(const Duration(hours: 6)).toUtc().toIso8601String();
+          ? DateTime.fromMillisecondsSinceEpoch(
+                  int.parse(expireMatch.group(1)!) * 1000)
+              .toUtc()
+              .toIso8601String()
+          : DateTime.now()
+              .add(const Duration(hours: 6))
+              .toUtc()
+              .toIso8601String();
 
-      final path = isMix ? '/songs/mixes/$id/stream-url' : '/songs/$id/stream-url';
-      await _api.post(path, body: {'streamUrl': streamUrl, 'expiresAt': expiresAt});
+      final path =
+          isMix ? '/songs/mixes/$id/stream-url' : '/songs/$id/stream-url';
+      await _api
+          .post(path, body: {'streamUrl': streamUrl, 'expiresAt': expiresAt});
     } catch (e) {
       rlog('[MusicServer] pushStreamUrl error: $e');
     }
   }
 
-  Future<List<Song>> generatePlaylist(String id, {int limit = 30, String? search, bool genreFirst = false}) async {
+  Future<List<Song>> generatePlaylist(String id,
+      {int limit = 30, String? search, bool genreFirst = false}) async {
     var path = '/songs/$id/generate-playlist?limit=$limit';
-    if (search != null && search.isNotEmpty) path += '&search=${Uri.encodeComponent(search)}';
+    if (search != null && search.isNotEmpty) {
+      path += '&search=${Uri.encodeComponent(search)}';
+    }
     if (genreFirst) path += '&genreFirst=true';
 
     try {
@@ -208,12 +225,13 @@ class MusicServerService {
   Future<List<Vibe>> getVibes() async {
     try {
       final List data = await _api.get('/vibes');
-      final vibes = data.map((v) => Vibe.fromJson(v as Map<String, dynamic>)).toList();
-      
+      final vibes =
+          data.map((v) => Vibe.fromJson(v as Map<String, dynamic>)).toList();
+
       // Save to cache
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_vibesCacheKey, jsonEncode(data));
-      
+
       return vibes;
     } catch (e) {
       rlog('[MusicServer] getVibes error: $e');
@@ -227,7 +245,9 @@ class MusicServerService {
       final raw = prefs.getString(_vibesCacheKey);
       if (raw != null) {
         final List data = jsonDecode(raw);
-        return data.map((v) => Vibe.fromJson(v as Map<String, dynamic>)).toList();
+        return data
+            .map((v) => Vibe.fromJson(v as Map<String, dynamic>))
+            .toList();
       }
     } catch (_) {}
     return availableVibes; // Hardcoded fallback if nothing in cache
@@ -253,10 +273,12 @@ class MusicServerService {
     rlog('[MusicServer] Requesting AI Vibe: $vibeId');
     try {
       // AI generation involves LLM processing and searches, so we use a longer timeout (60s)
-      final data = await _api.post('/vibe/generate', body: payload, timeout: const Duration(seconds: 60));
-      
+      final data = await _api.post('/vibe/generate',
+          body: payload, timeout: const Duration(seconds: 60));
+
       // Handle cases where the response is a direct List or a Map containing a 'songs' key
-      final List songsData = data is List ? data : (data['songs'] as List? ?? []);
+      final List songsData =
+          data is List ? data : (data['songs'] as List? ?? []);
       return await _mapSongs(songsData);
     } catch (e) {
       rlog('[MusicServer] AI Vibe error: $e');
@@ -266,14 +288,22 @@ class MusicServerService {
 
   String _getDayName(int weekday) {
     switch (weekday) {
-      case DateTime.monday: return 'Monday';
-      case DateTime.tuesday: return 'Tuesday';
-      case DateTime.wednesday: return 'Wednesday';
-      case DateTime.thursday: return 'Thursday';
-      case DateTime.friday: return 'Friday';
-      case DateTime.saturday: return 'Saturday';
-      case DateTime.sunday: return 'Sunday';
-      default: return '';
+      case DateTime.monday:
+        return 'Monday';
+      case DateTime.tuesday:
+        return 'Tuesday';
+      case DateTime.wednesday:
+        return 'Wednesday';
+      case DateTime.thursday:
+        return 'Thursday';
+      case DateTime.friday:
+        return 'Friday';
+      case DateTime.saturday:
+        return 'Saturday';
+      case DateTime.sunday:
+        return 'Sunday';
+      default:
+        return '';
     }
   }
 
@@ -281,7 +311,8 @@ class MusicServerService {
 
   Future<Song?> findAlternative(String videoId) async {
     try {
-      final data = await _api.post('/songs/$videoId/find-alternative', timeout: const Duration(seconds: 15));
+      final data = await _api.post('/songs/$videoId/find-alternative',
+          timeout: const Duration(seconds: 15));
       final songData = data is Map<String, dynamic> ? data : null;
       if (songData == null || songData.isEmpty) return null;
       return (await _mapSongs([songData])).firstOrNull;
@@ -293,26 +324,62 @@ class MusicServerService {
 
   // ── Songs ──────────────────────────────────────────────────────────────────
 
+  /// Fetches the signed-in user's server-side download list and resolves each
+  /// song id to a full [Song]. Songs that no longer exist on the server are
+  /// skipped. Returns an empty list without a signed-in user or on failure
+  /// (restore is best-effort and must never break startup).
+  Future<List<Song>> restoreDownloads() async {
+    try {
+      final data = await _api.get('/users/me/downloads',
+          timeout: const Duration(seconds: 15));
+      final ids =
+          (data is List) ? data : (data['downloadedSongs'] as List? ?? []);
+      final songs = <Song>[];
+      for (final id in ids) {
+        if (id is! String || id.isEmpty) continue;
+        try {
+          final songData = await _api.get('/songs/$id',
+              timeout: const Duration(seconds: 15));
+          if (songData is Map<String, dynamic> && songData.isNotEmpty) {
+            final mapped = await _mapSongs([songData]);
+            if (mapped.isNotEmpty) songs.add(mapped.first);
+          }
+        } catch (e) {
+          rlog('[MusicServer] restoreDownloads: skipping song $id: $e');
+        }
+      }
+      return songs;
+    } catch (e) {
+      rlog('[MusicServer] restoreDownloads error: $e');
+      return [];
+    }
+  }
+
   Future<List<Song>> _mapSongs(List songs) async {
-    final raw = songs.map((s) => Song(
-      id: (s['youtubeId'] ?? s['videoId'] ?? '') as String,
-      serverId: (s['id'] ?? '') as String,
-      title: (s['title'] ?? 'Unknown Title') as String,
-      artist: (s['artistName'] ?? s['author'] ?? 'Unknown Artist') as String,
-      album: (s['album'] ?? '') as String,
-      imageUrl: (s['thumbnailUrl'] ?? '') as String,
-      originalName: (s['originalName'] ?? s['title'] ?? 'Unknown Title') as String,
-      audioUrl: '',
-      duration: Duration(seconds: (s['duration'] as num?)?.toInt() ?? 0),
-      genres: List<String>.from(s['genres'] ?? s['tags'] ?? []),
-      streamUrl: s['streamUrl'] as String?,
-      streamUrlExpiresAt: s['streamUrlExpiresAt'] != null
-          ? DateTime.tryParse(s['streamUrlExpiresAt'] as String)
-          : null,
-      releaseDate: s['releaseDate'] != null
-          ? DateTime.tryParse(s['releaseDate'] as String)
-          : null,
-    )).toList();
+    final raw = songs
+        .map((s) => Song(
+              id: (s['youtubeId'] ?? s['videoId'] ?? '') as String,
+              serverId: (s['id'] ?? '') as String,
+              title: (s['title'] ?? 'Unknown Title') as String,
+              artist: (s['artistName'] ?? s['author'] ?? 'Unknown Artist')
+                  as String,
+              album: (s['album'] ?? '') as String,
+              imageUrl: (s['thumbnailUrl'] ?? '') as String,
+              originalName: (s['originalName'] ?? s['title'] ?? 'Unknown Title')
+                  as String,
+              audioUrl: '',
+              duration:
+                  Duration(seconds: (s['duration'] as num?)?.toInt() ?? 0),
+              genres: List<String>.from(s['genres'] ?? s['tags'] ?? []),
+              streamUrl: s['streamUrl'] as String?,
+              streamUrlExpiresAt: s['streamUrlExpiresAt'] != null
+                  ? DateTime.tryParse(s['streamUrlExpiresAt'] as String)
+                  : null,
+              releaseDate: s['releaseDate'] != null
+                  ? DateTime.tryParse(s['releaseDate'] as String)
+                  : null,
+            ))
+        .toList();
     // Enrich songs that are missing title/artist using metadata APIs + Gemini.
     return await Future.wait(raw.map((s) => _musicMetadata.enrichIfNeeded(s)));
   }

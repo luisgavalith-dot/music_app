@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -15,6 +16,7 @@ import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/download_manager.dart';
 import 'services/chunked_audio_downloader.dart';
+import 'services/download_restore_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/library_screen.dart';
@@ -262,6 +264,15 @@ class _MainScreenState extends State<MainScreen> {
           behavior: SnackBarBehavior.floating,
         ));
       });
+
+      // Download restore: re-download the songs saved on the server (e.g.
+      // first launch after signing in on a new device). Runs once per device;
+      // no-op without a signed-in user and never blocks startup.
+      unawaited(DownloadRestoreService().restoreIfNeeded(
+        isSignedIn: context.read<AuthProvider>().isSignedIn,
+        enqueueAll: (songs) =>
+            context.read<DownloadManager>().enqueueAll(songs),
+      ));
     });
   }
 
