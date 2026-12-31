@@ -48,6 +48,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get searchTabMixes => 'Mezclas';
 
   @override
+  String get searchTabPlaylists => 'Playlists';
+
+  @override
+  String get detailPlay => 'Reproducir';
+
+  @override
+  String get detailSave => 'Guardar';
+
+  @override
+  String get detailPlaylistSaved => 'Playlist guardada';
+
+  @override
   String get searchTabArtists => 'Artistas';
 
   @override

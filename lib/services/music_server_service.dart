@@ -45,6 +45,10 @@ class MusicServerService {
         artists: ((data['artists'] as List?) ?? [])
             .map((a) => a.toString())
             .toList(),
+        playlists: ((data['playlists'] as List?) ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(SearchPlaylist.fromJson)
+            .toList(),
         hasMoreSongs: data['hasMore'] as bool? ?? false,
       );
     } catch (e) {
@@ -323,6 +327,21 @@ class MusicServerService {
   }
 
   // ── Songs ──────────────────────────────────────────────────────────────────
+
+  /// Fetches the tracks of a YouTube playlist (from search results) as songs.
+  /// Unknown videos come back with empty title/artist — they still play.
+  Future<List<Song>> getPlaylistTracks(String playlistId,
+      {int limit = 50}) async {
+    try {
+      final data = await _api.get(
+          '/songs/playlists/$playlistId/tracks?limit=$limit',
+          timeout: const Duration(seconds: 20));
+      return await _mapSongs(data as List? ?? []);
+    } catch (e) {
+      rlog('[MusicServer] getPlaylistTracks error: $e');
+      return [];
+    }
+  }
 
   /// Fetches the signed-in user's server-side download list and resolves each
   /// song id to a full [Song]. Songs that no longer exist on the server are

@@ -203,6 +203,9 @@ class FakeMusicPlayerProvider extends ChangeNotifier
   Future<List<Playlist>> loadPlaylists() async => [];
   @override
   Future<List<Playlist>> syncPlaylistsFromServer() async => [];
+
+  @override
+  Future<void> savePlaylist(String name, List<Song> songs) async {}
   @override
   Future<List<Song>> deletePlaylist(String id) async => [];
   @override

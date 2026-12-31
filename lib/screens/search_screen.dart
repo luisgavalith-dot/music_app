@@ -325,6 +325,8 @@ class _SearchScreenState extends State<SearchScreen>
       (key: 'overview', label: l10n.searchOverview),
       if (_result.songs.isNotEmpty) (key: 'songs', label: l10n.searchTabSongs),
       if (_result.mixes.isNotEmpty) (key: 'mixes', label: l10n.searchTabMixes),
+      if (_result.playlists.isNotEmpty)
+        (key: 'playlists', label: l10n.searchTabPlaylists),
       if (_result.videos.isNotEmpty) (key: 'videos', label: l10n.searchVideos),
       if (_result.artists.isNotEmpty)
         (key: 'artists', label: l10n.searchTabArtists),
@@ -396,6 +398,8 @@ class _SearchScreenState extends State<SearchScreen>
             showLoadMore: _result.hasMoreSongs);
       case 'mixes':
         return _songsList(_result.mixes, loadingIds);
+      case 'playlists':
+        return _playlistsList();
       case 'videos':
         return _songsList(_result.videos, loadingIds);
       case 'artists':
@@ -424,6 +428,16 @@ class _SearchScreenState extends State<SearchScreen>
               if (_result.mixes.length > 3)
                 _seeAllButton(AppLocalizations.of(context)!.searchTabMixes,
                     () => setState(() => _activeFilter = 'mixes')),
+            ],
+            if (_result.playlists.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              _sectionHeader(AppLocalizations.of(context)!.searchTabPlaylists),
+              for (var i = 0; i < _result.playlists.length && i < 3; i++)
+                AnimatedListItem(
+                    index: i, child: _playlistTile(_result.playlists[i])),
+              if (_result.playlists.length > 3)
+                _seeAllButton(AppLocalizations.of(context)!.searchTabPlaylists,
+                    () => setState(() => _activeFilter = 'playlists')),
             ],
             const SizedBox(height: 120),
           ],
@@ -578,6 +592,54 @@ class _SearchScreenState extends State<SearchScreen>
       },
     );
   }
+
+  Widget _playlistsList() {
+    if (_result.playlists.isEmpty) {
+      return Center(
+          child: Text(AppLocalizations.of(context)!.searchNoArtists,
+              style: const TextStyle(color: Colors.white38)));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      itemCount: _result.playlists.length + 1,
+      itemBuilder: (context, i) {
+        if (i == _result.playlists.length) return const SizedBox(height: 120);
+        return AnimatedListItem(
+            index: i, child: _playlistTile(_result.playlists[i]));
+      },
+    );
+  }
+
+  Widget _playlistTile(SearchPlaylist p) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(
+            width: 56,
+            height: 56,
+            child: CachedThumb(
+              imageUrl: p.thumbnailUrl,
+              fallback: const Icon(Icons.queue_music,
+                  color: Colors.white38, size: 28),
+            ),
+          ),
+        ),
+        title: Text(p.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+        subtitle: p.channelTitle.isNotEmpty
+            ? Text(p.channelTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white38, fontSize: 12))
+            : null,
+        trailing: const Icon(Icons.chevron_right, color: Colors.white38),
+        onTap: () => Navigator.of(context).pushNamed(
+          '/playlist-detail',
+          arguments: p,
+        ),
+      );
 
   Widget _artistsList() {
     if (_result.artists.isEmpty) {

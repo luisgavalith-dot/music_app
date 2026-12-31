@@ -173,6 +173,30 @@ abstract class AppLocalizations {
   /// **'Mixes'**
   String get searchTabMixes;
 
+  /// No description provided for @searchTabPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists'**
+  String get searchTabPlaylists;
+
+  /// No description provided for @detailPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get detailPlay;
+
+  /// No description provided for @detailSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get detailSave;
+
+  /// No description provided for @detailPlaylistSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist saved'**
+  String get detailPlaylistSaved;
+
   /// No description provided for @searchTabArtists.
   ///
   /// In en, this message translates to:

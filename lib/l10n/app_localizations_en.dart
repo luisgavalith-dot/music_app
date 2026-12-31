@@ -48,6 +48,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchTabMixes => 'Mixes';
 
   @override
+  String get searchTabPlaylists => 'Playlists';
+
+  @override
+  String get detailPlay => 'Play';
+
+  @override
+  String get detailSave => 'Save';
+
+  @override
+  String get detailPlaylistSaved => 'Playlist saved';
+
+  @override
   String get searchTabArtists => 'Artists';
 
   @override

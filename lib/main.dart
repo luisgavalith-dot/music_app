@@ -22,6 +22,8 @@ import 'screens/search_screen.dart';
 import 'screens/library_screen.dart';
 import 'screens/player_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/playlist_detail_screen.dart';
+import 'models/music_models.dart' show SearchPlaylist;
 import 'services/youtube_service.dart';
 import 'services/update_service.dart';
 import 'services/profile_service.dart';
@@ -178,6 +180,18 @@ class MyApp extends StatelessWidget {
             '/': (context) => const Initializer(),
             '/home': (context) => const MainScreen(),
             '/onboarding': (context) => const OnboardingScreen(),
+          },
+          onGenerateRoute: (settings) {
+            if (settings.name == '/playlist-detail') {
+              final playlist = settings.arguments;
+              if (playlist is SearchPlaylist) {
+                return MaterialPageRoute<void>(
+                  builder: (context) =>
+                      PlaylistDetailScreen(playlist: playlist),
+                );
+              }
+            }
+            return null;
           },
         );
       },

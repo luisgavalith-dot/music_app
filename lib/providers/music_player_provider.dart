@@ -85,6 +85,7 @@ abstract class MusicPlayerProvider extends ChangeNotifier {
   Future<void> clearSearchHistory();
   Future<List<Playlist>> loadPlaylists();
   Future<List<Playlist>> syncPlaylistsFromServer();
+  Future<void> savePlaylist(String name, List<Song> songs);
   Future<List<Song>> deletePlaylist(String id);
   Future<void> refreshVibes();
   String? get errorMessage;
@@ -1522,6 +1523,9 @@ class MusicPlayerProviderImpl extends MusicPlayerProvider {
 
   @override
   Future<List<Playlist>> loadPlaylists() => _historyService.loadPlaylists();
+  @override
+  Future<void> savePlaylist(String name, List<Song> songs) =>
+      _historyService.savePlaylist(name, songs);
   @override
   Future<List<Song>> deletePlaylist(String id) =>
       _historyService.deletePlaylist(id);
