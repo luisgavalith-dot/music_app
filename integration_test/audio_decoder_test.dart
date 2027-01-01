@@ -16,11 +16,17 @@ void main() {
     // Use one of the songs already downloaded on this device.
     final docs = await getApplicationDocumentsDirectory();
     final downloads = Directory('${docs.path}/downloads');
-    final files = downloads.listSync().whereType<File>().where((f) => f.path.endsWith('.mp4')).toList();
-    expect(files, isNotEmpty, reason: 'no downloaded songs on device to test with');
+    final files = downloads
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.mp4'))
+        .toList();
+    expect(files, isNotEmpty,
+        reason: 'no downloaded songs on device to test with');
 
     final input = files.first;
-    final output = File('${downloads.parent.path}/whisper_cache/test_decode.pcm');
+    final output =
+        File('${downloads.parent.path}/whisper_cache/test_decode.pcm');
 
     final info = await AudioDecoderService().decodeToPcm(
       inputPath: input.path,

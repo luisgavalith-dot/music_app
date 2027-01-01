@@ -98,7 +98,8 @@ void main() {
       if (event.type == WhisperEventType.complete) break;
     }
 
-    final errors = events.where((e) => e.type == WhisperEventType.error).toList();
+    final errors =
+        events.where((e) => e.type == WhisperEventType.error).toList();
     for (final e in errors) {
       // ignore: avoid_print
       print('TRANSCRIBE ERROR: ${e.message}');
@@ -107,8 +108,7 @@ void main() {
 
     final segments =
         events.where((e) => e.type == WhisperEventType.segment).toList();
-    expect(segments, isNotEmpty,
-        reason: 'transcription produced no segments');
+    expect(segments, isNotEmpty, reason: 'transcription produced no segments');
     // ignore: avoid_print
     print('TRANSCRIBE OK: ${segments.length} segments; '
         'first: ${segments.first.segment!.text}');

@@ -60,11 +60,11 @@ void main() {
   group('Last.fm track search', () {
     // Covers: artist+song, artist-only, song-only, single word, gibberish
     final queries = {
-      'Taylor Swift Anti-Hero': true,  // expect results
-      'Bad Bunny':              true,
-      'Blinding Lights':        true,
-      'despacito':              true,
-      'xzqwerty12345notareal':  false, // expect empty
+      'Taylor Swift Anti-Hero': true, // expect results
+      'Bad Bunny': true,
+      'Blinding Lights': true,
+      'despacito': true,
+      'xzqwerty12345notareal': false, // expect empty
     };
 
     for (final entry in queries.entries) {
@@ -120,13 +120,15 @@ void main() {
 
   group('YouTube + Last.fm enrichment match rate', () {
     test('English results: Taylor Swift Anti-Hero', () async {
-      final lfm = await lfmService.searchTracks('Taylor Swift Anti-Hero', limit: 30);
+      final lfm =
+          await lfmService.searchTracks('Taylor Swift Anti-Hero', limit: 30);
       _printMatchReport('Taylor Swift Anti-Hero', ytEnglish, lfm);
 
       // At least 30% of YouTube results should find a Last.fm counterpart
       final rate = _matchRate(ytEnglish, lfm);
       expect(rate, greaterThanOrEqualTo(0.3),
-          reason: 'Expected ≥30% match rate, got ${(rate * 100).toStringAsFixed(0)}%');
+          reason:
+              'Expected ≥30% match rate, got ${(rate * 100).toStringAsFixed(0)}%');
     });
 
     test('Spanish results: Bad Bunny', () async {
@@ -135,14 +137,16 @@ void main() {
 
       final rate = _matchRate(ytSpanish, lfm);
       expect(rate, greaterThanOrEqualTo(0.2),
-          reason: 'Expected ≥20% match rate, got ${(rate * 100).toStringAsFixed(0)}%');
+          reason:
+              'Expected ≥20% match rate, got ${(rate * 100).toStringAsFixed(0)}%');
     });
   });
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-double _matchRate(List<Song> ytSongs, List<({String title, String artist, String imageUrl})> lfm) {
+double _matchRate(List<Song> ytSongs,
+    List<({String title, String artist, String imageUrl})> lfm) {
   if (ytSongs.isEmpty) return 0;
   int matched = 0;
   for (final s in ytSongs) {
@@ -171,16 +175,18 @@ void _printMatchReport(String label, List<Song> ytSongs,
       debugPrint('  ✗ "${s.title}/${s.artist}"');
     }
   }
-  debugPrint('  Result: $matched/${ytSongs.length} matched (${(matched / ytSongs.length * 100).toStringAsFixed(0)}%)');
+  debugPrint(
+      '  Result: $matched/${ytSongs.length} matched (${(matched / ytSongs.length * 100).toStringAsFixed(0)}%)');
 }
 
-String _normalizeStr(String s) => s.toLowerCase().replaceAll(RegExp(r'[^\w\sáéíóúñü]'), '').trim();
+String _normalizeStr(String s) =>
+    s.toLowerCase().replaceAll(RegExp(r'[^\w\sáéíóúñü]'), '').trim();
 
 bool _match(String a, String b) {
   if (a.isEmpty || b.isEmpty) return false;
   final na = _normalizeStr(a), nb = _normalizeStr(b);
   final shorter = na.length <= nb.length ? na : nb;
-  final longer  = na.length <= nb.length ? nb : na;
+  final longer = na.length <= nb.length ? nb : na;
   if (shorter.length > 3 && longer.contains(shorter)) return true;
   final wa = na.split(' ').where((w) => w.length > 2).toSet();
   final wb = nb.split(' ').where((w) => w.length > 2).toSet();

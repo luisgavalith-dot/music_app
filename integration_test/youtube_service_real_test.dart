@@ -20,7 +20,8 @@ void main() {
     expect(result, isTrue);
   });
 
-  testWidgets('searchSongs returns non-empty results for a common query', (tester) async {
+  testWidgets('searchSongs returns non-empty results for a common query',
+      (tester) async {
     final results = await service.searchSongs('coldplay');
     expect(results.songs, isNotEmpty);
     expect(results.songs.first.id, isNotEmpty);
@@ -33,7 +34,8 @@ void main() {
     expect(results.songs.length, lessThanOrEqualTo(5));
   });
 
-  testWidgets('searchSongs returns empty list for gibberish query gracefully', (tester) async {
+  testWidgets('searchSongs returns empty list for gibberish query gracefully',
+      (tester) async {
     // Should not throw — returns empty or minimal results
     final results = await service.searchSongs('xzqwerty12345notareal');
     expect(results.songs, isA<List>());
@@ -59,7 +61,8 @@ void main() {
     expect(suggestions.any((s) => s.id == videoId), isFalse);
   });
 
-  testWidgets('getAudioUrl returns a non-empty URL for a valid video', (tester) async {
+  testWidgets('getAudioUrl returns a non-empty URL for a valid video',
+      (tester) async {
     final searchResults = await service.searchSongs('coldplay');
     expect(searchResults.songs, isNotEmpty);
 
